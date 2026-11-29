@@ -46,6 +46,8 @@ body.booting .pc{opacity:0}
 /* ───────── grid view ───────── */
 #grid{display:none}
 body.gridview #grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:56px 14px;padding:120px var(--gut) 150px}
+#grid{transition:padding-left .8s var(--ease-io)}
+@media (min-width:761px){body.gridview.focus #grid{padding-left:calc(var(--panel) + var(--gut) + 24px)}}
 .gc{position:relative}
 .gc.out{display:none}
 .gc .box{position:relative;display:block;aspect-ratio:1;border:1px solid var(--hair);border-radius:3px;overflow:hidden;transition:border-color .5s var(--ease),background-color .5s var(--ease)}

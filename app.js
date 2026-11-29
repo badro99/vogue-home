@@ -54,7 +54,7 @@ const bySlug = Object.fromEntries(pieces.map(e => [e.dataset.slug, e]));
 function sizeTo(e, objMax) {
   const f = e._f, pad = f.pad || 0, src = Math.max(f.w, f.h) / (1 + 2 * pad), s = objMax / src;
   e._w = f.w * s; e._h = f.h * s; e._ow = e._w - 2 * pad * objMax; e._oh = e._h - 2 * pad * objMax;
-  e.style.width = e._w + 'px'; e.style.height = e._h + 'px';
+  e.style.width = e._w + 'px'; e.style.height = e._h + 'px'; e.style.aspectRatio = '';
 }
 
 /* ───────── field layout: staggered columns, balanced, wrapping ───────── */
@@ -241,6 +241,8 @@ let isGrid = false;
 function gridSize(e) {
   const box = $('.box', cards[e.dataset.slug]), w = box.clientWidth || 300;
   sizeTo(e, w * .74 * clamp(Math.sqrt(e._cm / 45), .42, 1));
+  // in the card the size is a share of the card, so the grid can reflow (panel open, resize) without a re-measure
+  e.style.width = (e._w / w * 100) + '%'; e.style.height = 'auto'; e.style.aspectRatio = e._f.w + ' / ' + e._f.h;
 }
 function setGrid(on, { animate = true } = {}) {
   if (on === isGrid) return;
@@ -344,14 +346,15 @@ function focusOn(slug, src) {
   const wasOpen = !!open;
   const pushed = wasOpen ? open.pushed : location.hash !== '#/p/' + slug;
   if (!wasOpen && pushed) history.pushState({ f: 1 }, '', '#/p/' + slug); else history.replaceState(history.state, '', '#/p/' + slug);
-  open = { slug, pushed, src: src && !isGrid ? src : null };
+  open = { slug, pushed, src: src || null };
   showPanel(open.src);
 }
 let focusT;
 function showPanel(src) {
   focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; $('#fClose').inert = false;
   const go = () => { body.classList.add('focus'); clearTimeout(focusT); focusT = setTimeout(() => open && focusEl.focus({ preventScroll: true }), 820); };
-  if (!src || RM || src._off) { go(); return; }
+  const sr = src && src.getBoundingClientRect();
+  if (!src || RM || src._off || !sr.width || sr.bottom < 0 || sr.top > innerHeight) { go(); return; }
   // the piece flies from the field into the panel while the panel slides in
   const im = $('#fImg');
   const run = () => {
