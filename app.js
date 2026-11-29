@@ -1,749 +1,518 @@
-/* Vogue Home v2 · « L’art de recevoir »
-   One page, hash routes:  #/  ·  #/boutique  ·  #/maison  ·  #/c/<collection>  ·  #/p/<product>
-   Every universe is a set of real photographs (generated top-down or front-on) placed at their real size. */
-(() => {
+/* Vogue Home v3 · « L’art de recevoir »
+   One field: every piece of the shop at its real size, on an ivory cloth. Drag, throw, zoom.
+   Click a piece and its collection opens beside it. The same pieces fold into a grid (Flip).
+   Routes:  #/  ·  #/boutique (grid)  ·  #/c/<collection> (filter)  ·  #/p/<piece>  ·  #/maison */
+(async () => {
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const mod = (a, n) => ((a % n) + n) % n;
-const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-const easeOut = t => 1 - Math.pow(1 - t, 3);
-const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
+const money = n => n.toLocaleString('fr-FR').replace(/\s/g, ' ') + ' MAD';
 const P = Object.fromEntries(VH.products.map(p => [p.slug, p]));
 const C = Object.fromEntries(VH.collections.map(c => [c.id, c]));
-const money = n => n.toLocaleString('fr-FR').replace(/\s/g, ' ') + ' MAD';
-const ROUND = new Set(['assiette-filet-or', 'assiette-emeraude', 'sous-assiette-perlee', 'assiette-creuse-zellige', 'plat-ovale-medina',
-  'assiette-dessert-marbre', 'plateau-chebka', 'sucrier-medina', 'tasses-cafe-emeraude', 'verres-the-fes', 'ronds-serviette-laiton']);
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const body = document.body, stage = $('#stage'), field = $('#field'), grid = $('#grid'), label = $('#label');
+const hasFlip = typeof Flip !== 'undefined' && typeof gsap !== 'undefined';
+if (hasFlip) gsap.registerPlugin(Flip);
 history.scrollRestoration = 'manual';
 
-const imgCache = new Map();
-function load(src) {
-  if (!imgCache.has(src)) imgCache.set(src, new Promise(res => { const i = new Image(); i.onload = i.onerror = () => res(i); i.src = src; }));
-  return imgCache.get(src);
-}
-const timeout = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(r, ms))]);
-function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+let F;
+try { F = await (await fetch('img/f/index.json')).json(); }
+catch (e) { F = Object.fromEntries(VH.products.map(p => [p.slug, { src: (p.top || p.img).src, w: (p.top || p.img).w, h: (p.top || p.img).h, pad: 0, cm: p.cmTop || p.cm }])); }
 
-/* ───────── a piece : one product photo, placed at real size ───────── */
-function viewOf(p, view, part) {
-  if (part != null) {
-    const im = p.parts[part], s = Math.max(p.img.w, p.img.h) / p.cm;
-    return { im, wcm: im.w / s, hcm: im.h / s, top: true };
-  }
-  const im = view === 'top' ? p.top : p.img;
-  const cm = view === 'top' ? p.cmTop : p.cm;
-  const top = view === 'top' || p.angle === 'top';
-  return im.w >= im.h ? { im, wcm: cm, hcm: cm * im.h / im.w, top } : { im, wcm: cm * im.w / im.h, hcm: cm, top };
+/* ───────── split buttons: the label is doubled and rolls up, letter by letter ───────── */
+function roll(t) {
+  const txt = t.dataset.label || t.textContent.trim();
+  const ch = [...txt].map((c, i) => { const g = c === ' ' ? '&nbsp;' : c; return `<span class="ch" style="--i:${i}"><span>${g}</span><span>${g}</span></span>`; }).join('');
+  t.innerHTML = `<span class="sr">${txt}</span><span aria-hidden="true">${ch}</span>`;
 }
-function piece(o) {
-  const p = P[o.s], v = viewOf(p, o.view, o.part);
-  const k = o.k, w = (o.cm ? o.cm / Math.max(v.wcm, v.hcm) : 1) * v.wcm * k, h = (o.cm ? o.cm / Math.max(v.wcm, v.hcm) : 1) * v.hcm * k;
-  const r = o.r || 0, rad = r * Math.PI / 180;
-  const bw = Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad)), bh = Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad));
-  const e = el('div', 'piece ' + (v.top ? 'topv' : 'front') + (o.part == null && (ROUND.has(o.s) || (o.view === 'top' && o.s !== 'carafe-soleil')) ? ' round' : '') + (o.cls ? ' ' + o.cls : ''));
-  e.dataset.slug = o.s;
-  e.style.width = bw + 'px'; e.style.height = bh + 'px';
-  const lift = el('div', 'lift');
-  const img = el('img', 'pi');
-  img.src = v.im.src; img.alt = p.name; img.draggable = false;
-  Object.assign(img.style, { position: 'absolute', left: '50%', top: '50%', width: w + 'px', height: h + 'px', transform: `translate(-50%,-50%) rotate(${r}deg)` });
-  lift.appendChild(img);
-  if (o.sweep) { const sw = el('div', 'sweep'); sw.style.webkitMaskImage = sw.style.maskImage = `url(${v.im.src})`; Object.assign(sw.style, { left: '50%', top: '50%', width: w + 'px', height: h + 'px', inset: 'auto', transform: 'translate(-50%,-50%)' }); lift.appendChild(sw); }
-  e.appendChild(lift);
-  e._d = { p, view: o.part != null ? 'main' : (o.view || 'main'), w, h, bw, bh, r, img, x: o.x, y: o.y };
-  if (o.x != null) place(e, o.x, o.y);
-  return e;
-}
-function place(e, x, y, s = 1, extraRot) {
-  const d = e._d; d.x = x; d.y = y;
-  e.style.transform = `translate3d(${x - d.bw / 2}px,${y - d.bh / 2}px,0)` + (s !== 1 ? ` scale(${s})` : '');
-  if (extraRot != null) d.img.style.transform = `translate(-50%,-50%) rotate(${d.r + extraRot}deg)`;
-}
-function drop(e, delay = 0, from = 1.16) {
-  e.classList.add('in');
-  e.firstChild.animate([{ transform: `scale(${from})`, opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'scale(.988)', offset: .8 }, { transform: 'scale(1)', opacity: 1 }],
-    { duration: 860, delay, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
-}
+const rollAll = (r = document) => $$('.sb .t', r).forEach(roll);
+rollAll();
 
-/* ───────── hover tag + clicks on pieces (event delegation) ───────── */
-const tag = $('#tag');
-let tagOn = null;
-document.addEventListener('pointerover', e => {
-  if (e.pointerType !== 'mouse') return;
-  const pc = e.target.closest('.piece:not(.noclick), .cell');
-  if (pc && pc.dataset.slug && !document.body.classList.contains('card-open')) {
-    const p = P[pc.dataset.slug]; tagOn = pc;
-    $('b', tag).textContent = p.name; $('span', tag).textContent = money(p.price);
-    if (!pc.classList.contains('cell')) tag.classList.add('on');
-  }
+/* ───────── the pieces ───────── */
+const ORDER = (() => {   // deal the collections like cards, so every column mixes them
+  const cols = VH.collections.map(c => VH.products.filter(p => p.col === c.id).map(p => p.slug));
+  const out = [], max = Math.max(...cols.map(l => l.length));
+  for (let i = 0; i < max; i++) for (let j = 0; j < cols.length; j++) { const l = cols[(j + i) % cols.length]; if (i < l.length) out.push(l[i]); }
+  return out;
+})();
+const pieces = ORDER.map(slug => {
+  const p = P[slug], f = F[slug];
+  const a = document.createElement('a');
+  a.className = 'pc'; a.href = '#/p/' + slug; a.dataset.slug = slug; a.setAttribute('role', 'listitem');
+  a.setAttribute('aria-label', `${p.name}, ${money(p.price)}`);
+  const im = new Image(); im.alt = ''; im.decoding = 'async'; im.draggable = false; im.src = f.src; a.appendChild(im);
+  a._p = p; a._f = f; a._cm = p.col === 'chariots' ? Math.min(f.cm, 46) : f.cm;   // a chariot at full scale would swallow the field
+  field.appendChild(a);
+  return a;
 });
-document.addEventListener('pointerout', e => { const pc = e.target.closest('.piece, .cell'); if (pc && pc === tagOn && !pc.contains(e.relatedTarget)) { tag.classList.remove('on'); tagOn = null; } });
-document.addEventListener('pointermove', e => { if (tagOn) { tag.style.left = e.clientX + 'px'; tag.style.top = e.clientY + 'px'; } }, { passive: true });
-let suppressClick = false;
-document.addEventListener('click', e => {
-  if (suppressClick) { suppressClick = false; return; }
-  const pc = e.target.closest('.piece:not(.noclick), .cell');
-  if (pc && pc.dataset.slug) { tag.classList.remove('on'); tagOn = null; openCard(pc.dataset.slug, pc); }
-});
+const bySlug = Object.fromEntries(pieces.map(e => [e.dataset.slug, e]));
 
-/* ───────── views ───────── */
-const view = $('#view');
-let cur = null;           // { route, destroy, tone }
-function makeCtx() {
-  const offs = [], rafs = { id: 0 };
-  return {
-    on(t, type, fn, opt) { t.addEventListener(type, fn, opt); offs.push(() => t.removeEventListener(type, fn, opt)); },
-    loop(fn) { let last = performance.now(); const f = now => { const dt = Math.min(50, now - last); last = now; fn(dt / 16.67, now); rafs.id = requestAnimationFrame(f); }; rafs.id = requestAnimationFrame(f); },
-    destroy() { cancelAnimationFrame(rafs.id); offs.forEach(f => f()); }
-  };
-}
-const VIEWS = { home: Home, boutique: Shop, maison: About, assiettes: Plates, verrerie: Cabinet, chariots: Salon, bougies: Console, the: Tea, couverts: Drawer };
-function parse(h = location.hash) {
-  const m = h.replace(/^#\/?/, '').split('/');
-  if (m[0] === 'p' && P[m[1]]) return { card: m[1] };
-  if (m[0] === 'c' && C[m[1]]) return { route: 'c/' + m[1], view: m[1] };
-  if (m[0] === 'boutique' || m[0] === 'maison') return { route: m[0], view: m[0] };
-  return { route: '', view: 'home' };
-}
-function mount(r) {
-  if (cur) cur.destroy();
-  tag.classList.remove('on'); tagOn = null;
-  view.innerHTML = ''; window.scrollTo(0, 0);
-  const ctx = makeCtx();
-  const v = VIEWS[r.view](view, ctx) || {};
-  cur = { route: r.route, view: r.view, destroy: () => { ctx.destroy(); v.destroy && v.destroy(); }, ready: v.ready || Promise.resolve() };
-  document.body.dataset.tone = v.tone || 'light';
-  $$('.menu [data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === r.view || (a.dataset.nav === 'c' && !!C[r.view])));
-  return cur;
-}
-let busy = false;
-async function go(route, opts = {}) {
-  const r = parse('#/' + route);
-  closePanel();
-  if (cur && cur.route === r.route) return;
-  if (busy) return; busy = true;
-  const title = r.view === 'home' ? 'Vogue Home' : r.view === 'boutique' ? 'La boutique' : r.view === 'maison' ? 'La maison' : C[r.view].universe;
-  await curtain(true, title);
-  const m = mount(r);
-  if (!opts.silent && location.hash !== '#/' + route) history.pushState(null, '', '#/' + route);
-  await timeout(m.ready, 1400);
-  await curtain(false);
-  busy = false;
+/* size a piece so that its object (not the shadow margin) spans `objMax` px */
+function sizeTo(e, objMax) {
+  const f = e._f, pad = f.pad || 0, src = Math.max(f.w, f.h) / (1 + 2 * pad), s = objMax / src;
+  e._w = f.w * s; e._h = f.h * s; e._ow = e._w - 2 * pad * objMax; e._oh = e._h - 2 * pad * objMax;
+  e.style.width = e._w + 'px'; e.style.height = e._h + 'px';
 }
 
-/* the green cloth that unrolls between two universes */
-const cur$ = $('#curtain'), cCloth = $('.c-cloth', cur$), cRoll = $('.c-roll', cur$), cTitle = $('.c-title', cur$);
-function curtain(down, title) {
-  return new Promise(res => {
-    const H = innerHeight + 40, dur = down ? 950 : 1000, t0 = performance.now();
-    if (down) { cTitle.textContent = title || ''; cur$.classList.add('on'); cur$.classList.remove('titled'); }
-    const f = now => {
-      const t = clamp((now - t0) / dur, 0, 1), e = ease(t), h = down ? e * H : (1 - e) * H;
-      cCloth.style.height = h + 'px'; cRoll.style.top = h + 'px'; cRoll.style.backgroundPosition = `0 ${h * 1.7}px`;
-      cRoll.style.height = (58 - 22 * (h / H)) + 'px';
-      if (down && t > .55) cur$.classList.add('titled');
-      if (!down && t > .2) cur$.classList.remove('titled');
-      if (t < 1) requestAnimationFrame(f); else { if (!down) cur$.classList.remove('on'); setTimeout(res, down ? 120 : 0); }
-    };
-    requestAnimationFrame(f);
-  });
-}
-
-/* ═════════════════ HOME : the marble table and the green tablecloth ═════════════════ */
-function Home(root, ctx) {
-  const W = innerWidth, VHh = innerHeight, mob = W < 760;
-  const m = clamp(W * .04, 14, 90), clothW = W - 2 * m, k = mob ? clothW / 66 : clothW / 166;
-  const cx = W / 2;
-  const sec = el('section', 'home'), tbl = el('div', 'table'), cloth = el('div', 'cloth'), roll = el('div', 'roll'), pcs = el('div', 'pieces');
-  tbl.style.setProperty('--m', m + 'px');
-  const title = el('div', 'home-title', `<p class="eyebrow">Art de table · Décoration · Tanger</p><h1>${'L’art de recevoir'.split(' ').map(w => `<span class="w">${[...w].map(c => `<span class="ch">${c}</span>`).join('')}</span>`).join(' ')}</h1><p class="sub">Une table se compose, pièce par pièce.</p>`);
-  const titleY = VHh * .3; title.style.top = titleY + 'px';
-  tbl.append(cloth, title, pcs, roll);
-  sec.appendChild(tbl); root.appendChild(sec);
-  const cue = el('div', 'scroll-cue', '<span>Défilez</span><i></i>'); root.appendChild(cue);
-
-  // ── the table layout, in cm
-  const GOLD = [
-    { s: 'sous-assiette-perlee', x: 0, y: 0 }, { s: 'assiette-filet-or', x: 0, y: 0 }, { s: 'assiette-creuse-zellige', x: 0, y: 0 },
-    { s: 'menagere-doree', part: 0, x: -21, y: 0 }, { s: 'menagere-doree', part: 1, x: 21, y: 0 }, { s: 'menagere-doree', part: 2, x: 25.5, y: 0 },
-    { s: 'menagere-doree', part: 3, x: 0, y: -21.5, r: -90 }, { s: 'verres-cristal-taille', view: 'top', x: 23, y: -23 },
-    { s: 'serviettes-lin-emeraude', x: -31, y: 2 }];
-  const EMER = [
-    { s: 'assiette-emeraude', x: 0, y: 0 }, { s: 'assiette-dessert-marbre', x: 0, y: 0 },
-    { s: 'couverts-nacre', part: 0, x: -18.5, y: 0 }, { s: 'couverts-nacre', part: 1, x: 18.5, y: 0 }, { s: 'couverts-nacre', part: 2, x: 22.5, y: 0 },
-    { s: 'gobelets-ambre', view: 'top', x: 20, y: -22 }, { s: 'ronds-serviette-laiton', x: -26, y: -15, cm: 6 }];
-  const TRAY = [{ s: 'plateau-chebka', x: 0, y: 0 }, { s: 'theiere-ciselee', x: -3, y: -3, r: -18 },
-    { s: 'verres-the-fes', x: 12, y: 9 }, { s: 'verres-the-fes', x: 14, y: -6 }, { s: 'verres-the-fes', x: 3, y: 15 }];
-  const items = []; // {o (cm, absolute), group, order}
-  let gid = 0;
-  const addGroup = (list, X, Y, rot = 0) => {
-    const g = gid++, rad = rot * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
-    list.forEach((it, i) => items.push({ ...it, x: X + it.x * c - it.y * s, y: Y + it.x * s + it.y * c, r: (it.r || 0) + rot, g, i }));
-  };
-  let endY;
-  if (!mob) {
-    const L = -clothW / k / 2 + 27, pitch = 80;
-    for (let row = 0; row < 3; row++) {
-      addGroup(row % 2 ? EMER : GOLD, L, row * pitch + 34, 90);
-      addGroup(row % 2 ? GOLD : EMER, -L, row * pitch + 34, -90);
-    }
-    addGroup(TRAY, 0, 30);
-    addGroup([{ s: 'bougie-marbre-vert', view: 'top', x: -9, y: 0 }, { s: 'bougie-riad', view: 'top', x: 10, y: 6 }], 0, 74);
-    addGroup([{ s: 'plat-ovale-medina', x: 0, y: 0, r: 90 }], 0, 118);
-    addGroup([{ s: 'carafe-soleil', view: 'top', x: -7, y: 0 }, { s: 'gobelets-ambre', view: 'top', x: 9, y: -5 }, { s: 'gobelets-ambre', view: 'top', x: 10, y: 7 }], 0, 162);
-    addGroup([{ s: 'sucrier-medina', x: -9, y: -4 }, { s: 'boite-the-laquee', x: 8, y: 9, r: 78 }], 0, 196);
-    addGroup([{ s: 'tasses-cafe-emeraude', x: -8, y: 0, r: 25 }, { s: 'tasses-cafe-emeraude', x: 9, y: 9, r: -150 }], 0, 230);
-    endY = 270;
-  } else {
-    let y = 30;
-    const seq = [[GOLD, 44], [TRAY, 52], [EMER, 46], [[{ s: 'bougie-marbre-vert', view: 'top', x: -10, y: 0 }, { s: 'bougie-riad', view: 'top', x: 11, y: 4 }], 30],
-      [GOLD, 46], [[{ s: 'plat-ovale-medina', x: 0, y: 0 }], 40], [EMER, 44], [[{ s: 'carafe-soleil', view: 'top', x: -9, y: 0 }, { s: 'gobelets-ambre', view: 'top', x: 6, y: -4 }, { s: 'gobelets-ambre', view: 'top', x: 15, y: 5 }], 30],
-      [[{ s: 'sucrier-medina', x: -11, y: 0 }, { s: 'boite-the-laquee', x: 11, y: 2, r: 12 }], 32], [[{ s: 'tasses-cafe-emeraude', x: -9, y: 0, r: 25 }, { s: 'tasses-cafe-emeraude', x: 10, y: 5, r: -150 }], 30]];
-    const ext = list => { let a = 1e9, b = -1e9; list.forEach(it => { const p = P[it.s], v = it.part != null ? viewOf(p, null, it.part) : viewOf(p, it.view); const hh = (it.cm || Math.max(v.wcm, v.hcm)) / 2; a = Math.min(a, it.y - hh); b = Math.max(b, it.y + hh); }); return [a, b]; };
-    seq.forEach(([list]) => { const [a, b] = ext(list); addGroup(list, list === GOLD ? 4 : 0, y - a); y += b - a + 7; });
-    endY = y + 6;
+/* ───────── field layout: staggered columns, balanced, wrapping ───────── */
+const ZMAX = () => wrap ? 1.8 : 2.6;
+let K = 8, WW = 1, HH = 1, wrap = true, vis = pieces.slice(), maxHalf = 200;
+let camX = 0, camY = 0, zoom = 1, zTarget = 1, zMin = .5, vx = 0, vy = 0, dirty = true, flipping = false;
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function layout() {
+  const vw = innerWidth, ph = vw <= 760, n = vis.length;
+  K = ph ? 4.4 : clamp(vw / 165, 6.2, 9.2);
+  wrap = n >= 18;
+  const big = Math.max(...vis.map(e => e._cm));
+  const colW = (wrap ? (ph ? 46 : 46) : Math.min(52, big * 1.15 + 10)) * K, gap = (ph ? 7 : 7) * K;
+  let cols = ph ? 5 : 8;
+  if (!wrap) cols = clamp(Math.round(Math.sqrt(n * (ph ? .9 : 1.8))), 2, cols);
+  const colH = Array(cols).fill(0), items = [...Array(cols)].map(() => []);
+  seed = 11; maxHalf = 0;
+  for (const e of vis) {
+    sizeTo(e, e._cm * K);
+    maxHalf = Math.max(maxHalf, e._w / 2, e._h / 2);
+    let c = 0; for (let i = 1; i < cols; i++) if (colH[i] < colH[c] - 1) c = i;
+    items[c].push(e); colH[c] += e._oh + gap;
   }
-  const top0 = VHh * .66;                    // the first piece starts below the title
-  const els = items.map(it => {
-    const e = piece({ ...it, k, x: cx + it.x * k, y: top0 + it.y * k });
-    e._g = it.g; e._i = it.i; pcs.appendChild(e); return e;
-  });
-  // the six universes, as place cards
-  const uniY = top0 + endY * k + 40;
-  const head = el('div', 'home-section', '<p>La maison vous reçoit</p><h2>Six univers à explorer</h2>');
-  head.style.top = uniY + 'px'; tbl.appendChild(head);
-  const cards = VH.collections.map((c, i) => {
-    const pc = el('a', 'placecard', `<small>${String(i + 1).padStart(2, '0')}</small><b>${c.universe}</b><span>${c.name}</span>`);
-    pc.href = '#/c/' + c.id;
-    const cols = mob ? 2 : 3, col = i % cols, row = Math.floor(i / cols);
-    const gx = mob ? clothW / 2 - 8 : Math.min(330, clothW / 3.4);
-    pc.style.left = cx + (col - (cols - 1) / 2) * gx + 'px';
-    pc.style.top = uniY + 150 + row * (mob ? 104 : 120) + 'px';
-    pc.style.rotate = ((i * 37) % 7 - 3) * .5 + 'deg';
-    pc.addEventListener('click', e => { e.preventDefault(); go('c/' + c.id); });
-    pcs.appendChild(pc); return pc;
-  });
-  const clothEnd = uniY + 150 + (mob ? 3 : 2) * (mob ? 104 : 120) + 30;
-  const foot = el('footer', 'home-foot', `
-    <div><p class="k">Le showroom</p><h4>Vogue Home · Tanger</h4><p>Avenue Youssef Ibn Tachfine<br>Résidence Chahbae C · Tanger</p></div>
-    <div><p class="k">Horaires</p><p>Lundi au samedi, 10h30 – 20h30<br>Vendredi, pause de 12h30 à 13h30<br>Dimanche, fermé</p></div>
-    <div><p class="k">Livraison</p><p>Tanger 20 MAD · Partout au Maroc 35 MAD<br>Paiement à la livraison<br>Emballage cadeau offert</p></div>
-    <div class="kiwi"><span>© 2026 Vogue Home Tanger · @voguehome_tangier</span><span>Boutique et stock propulsés par <b>Kiwi</b></span></div>`);
-  foot.style.position = 'absolute'; foot.style.left = 0; foot.style.right = 0; foot.style.top = clothEnd + 40 + 'px';
-  tbl.appendChild(foot);
-  tbl.style.height = clothEnd + 40 + 300 + 'px';
-  requestAnimationFrame(() => { tbl.style.height = Math.max(clothEnd + 40 + foot.offsetHeight + 20, clothEnd + VHh * .2) + 'px'; });
-
-  // ── the roll follows the scroll, and pieces are set on the cloth as it passes
-  let rollY = 0, introT0 = null, titleOn = false;
-  const T0 = mob ? 40 : 56;
-  const order = els.map((e, i) => ({ e, y: e._d.y, i })).sort((a, b) => a.y - b.y);
-  let next = 0, cardNext = 0;
-  const heads = [head];
-  const ready = Promise.all(['img/s/marble-tile.webp', 'img/s/linen-tile.webp?v=2'].map(load)).then(() => timeout(Promise.all(els.slice(0, 20).map(e => load(e._d.img.src))), 1500));
-  ready.then(() => { introT0 = performance.now(); });
-  ctx.loop(() => {
-    const vh = innerHeight;
-    let target;
-    if (introT0 == null) target = 0;
-    else {
-      const t = clamp((performance.now() - introT0 - 250) / 1900, 0, 1);
-      target = Math.max(easeOut(t) * vh * .84, scrollY + vh * .86);
-    }
-    target = Math.min(target, clothEnd);
-    if (target > rollY) rollY = introT0 != null && performance.now() - introT0 < 2300 ? target : lerp(rollY, target, .14);
-    cloth.style.height = rollY + 'px';
-    const t = T0 * (.6 + .4 * Math.sqrt(1 - rollY / clothEnd));
-    roll.style.top = rollY + 'px'; roll.style.setProperty('--t', t + 'px');
-    roll.style.backgroundPosition = `0 ${rollY * 1.8}px`;
-    roll.style.opacity = rollY > 2 ? 1 : 0;
-    if (!titleOn && rollY > titleY + 30) { titleOn = true; title.classList.add('on'); $$('.ch', title).forEach((c, i) => c.style.transitionDelay = (i * 45) + 'ms'); }
-    while (next < order.length && order[next].y < rollY - 30) {
-      const e = order[next].e; drop(e, e._i * 110); next++;
-    }
-    heads.forEach(h => { if (!h.classList.contains('in') && h.offsetTop < rollY - 40) h.classList.add('in'); });
-    while (cardNext < cards.length && parseFloat(cards[cardNext].style.top) < rollY - 40) {
-      const c = cards[cardNext]; c.classList.add('in');
-      c.animate([{ transform: 'translate(-50%,-50%) scale(1.15)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 700, delay: (cardNext % 3) * 90, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
-      cardNext++;
-    }
-    cue.style.opacity = scrollY > 40 || introT0 == null ? 0 : 1;
-  });
-  return { tone: 'light', ready, destroy() { cue.remove(); } };
-}
-
-/* ═════════════════ ASSIETTES : the Palmer canvas on pale oak ═════════════════ */
-function Plates(root, ctx) {
-  const vw = innerWidth, vh = innerHeight;
-  const k = clamp(vw / 175, 4.6, 8.6), cell = 43 * k;
-  const COLS = 8, ROWS = 6, WW = COLS * cell, HH = ROWS * cell;
-  const u = el('div', 'uni u-plates'), field = el('div', 'field intro');
-  u.appendChild(field); root.appendChild(u);
-  u.insertAdjacentHTML('beforeend', `<div class="u-head dark"><p>${C.assiettes.name} · ${VH.products.filter(p => p.col === 'assiettes').length} pièces</p><h1>${C.assiettes.universe}</h1></div>
-    <div class="u-hint dark"><span>Glissez pour explorer</span><button data-z="-1" aria-label="Dézoomer">−</button><button data-z="1" aria-label="Zoomer">+</button></div>`);
-  const plates = VH.products.filter(p => p.col === 'assiettes').map(p => p.slug);
-  const extra = ['tasses-cafe-emeraude', 'verres-the-fes', 'sucrier-medina'];
-  const list = [];
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
-    const n = (i * 5 + j * 3 + (j % 2) * 2) % 9;
-    const s = n < 6 ? plates[n] : rnd() < .5 ? plates[(i + j) % 6] : extra[n - 6];
-    const e = piece({ s, k, r: Math.round(rnd() * 360), x: 0, y: 0 });
-    e._wx = (i + .5) * cell + (rnd() - .5) * cell * .3 + (j % 2) * cell * .5;
-    e._wy = (j + .5) * cell + (rnd() - .5) * cell * .3;
-    e.classList.add('in'); field.appendChild(e); list.push(e);
-  }
-  let zoom = 1, offX = vw / 2 - WW / 2 + cell, offY = vh / 2 - HH / 2 + cell, vx = 0, vy = 0, drag = null, zTarget = 1, dirty = true;
-  const zMin = Math.max(vw / (WW - cell), vh / (HH - cell)) * 1.02, zMax = 1.6;
-  zTarget = zoom = Math.max(zMin, 1);
-  const render = () => {
-    const sx = vw / 2, sy = vh / 2;
+  HH = Math.max(...colH); WW = cols * colW;
+  items.forEach((list, c) => {
+    const extra = wrap ? (HH - colH[c]) / Math.max(1, list.length) : 0;
+    let y = wrap ? (c % 2) * (HH / Math.max(1, list.length)) * .5 : (HH - colH[c]) / 2 + (c % 2) * gap * .8;
     for (const e of list) {
-      const x = (mod(e._wx + offX - sx / zoom, WW) - cell) * zoom, y = (mod(e._wy + offY - sy / zoom, HH) - cell) * zoom;
-      e.style.transform = `translate3d(${x - e._d.bw / 2 * zoom}px,${y - e._d.bh / 2 * zoom}px,0) scale(${zoom})`;
+      const slot = e._oh + gap + extra;
+      e._wx = (c + .5) * colW + (rnd() - .5) * Math.max(0, colW - e._ow - gap * .5);   // stays inside its column
+      e._wy = y + slot / 2;
+      y += slot;
     }
-    u.style.backgroundPosition = `${(offX - sx / zoom) * zoom}px ${(offY - sy / zoom) * zoom}px`;
-    u.style.backgroundSize = 1300 * zoom + 'px auto';
-  };
-  list.forEach(e => { e.style.transformOrigin = '0 0'; });
-  // intro: pieces appear from the centre outwards
-  render();
-  list.forEach(e => {
-    const r = e.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - vw / 2, r.top + r.height / 2 - vh / 2);
-    e.firstChild.animate([{ opacity: 0, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 900, delay: 150 + d * .55, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
   });
-  ctx.on(u, 'pointerdown', e => {
-    if (e.target.closest('.u-hint')) return;
-    drag = { x: e.clientX, y: e.clientY, ox: offX, oy: offY, moved: 0, t: performance.now(), lx: e.clientX, ly: e.clientY };
-    u.setPointerCapture(e.pointerId); u.classList.add('drag'); vx = vy = 0;
-  });
-  ctx.on(u, 'pointermove', e => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
-    offX = drag.ox + dx / zoom; offY = drag.oy + dy / zoom;
-    vx = (e.clientX - drag.lx) / zoom; vy = (e.clientY - drag.ly) / zoom; drag.lx = e.clientX; drag.ly = e.clientY;
-    dirty = true;
-  });
-  const end = e => {
-    if (!drag) return;
-    u.classList.remove('drag');
-    if (drag.moved > 6) suppressClick = true; else { vx = vy = 0; const pc = document.elementFromPoint(e.clientX, e.clientY)?.closest('.piece'); if (pc) { suppressClick = true; openCard(pc.dataset.slug, pc); } }
-    drag = null;
-  };
-  ctx.on(u, 'pointerup', end); ctx.on(u, 'pointercancel', end);
-  ctx.on(u, 'wheel', e => { e.preventDefault(); if (e.ctrlKey) { zTarget = clamp(zTarget * (1 - e.deltaY * .01), zMin, zMax); } else { offX -= e.deltaX / zoom; offY -= e.deltaY / zoom; } dirty = true; }, { passive: false });
-  $$('[data-z]', u).forEach(b => ctx.on(b, 'click', () => { zTarget = clamp(zTarget * (b.dataset.z > 0 ? 1.25 : .8), zMin, zMax); }));
-  ctx.loop(dt => {
-    if (!drag && (Math.abs(vx) > .02 || Math.abs(vy) > .02)) { offX += vx * dt; offY += vy * dt; vx *= Math.pow(.93, dt); vy *= Math.pow(.93, dt); dirty = true; }
-    if (Math.abs(zTarget - zoom) > .001) { zoom = lerp(zoom, zTarget, .14); dirty = true; }
-    if (dirty && !document.body.classList.contains('card-open-freeze')) { render(); dirty = false; }
-  });
-  return { tone: 'dark', ready: timeout(Promise.all([load('img/s/oak-tile.webp'), ...plates.map(s => load(P[s].img.src))]), 1500) };
+  if (!wrap) HH += gap;
+  zMin = wrap ? Math.max(vw / (WW - 2 * maxHalf), innerHeight / (HH - 2 * maxHalf)) * 1.02 : .35;
+  dirty = true;
 }
-
-/* ═════════════════ THÉ & CAFÉ : the low cedar table, turn it ═════════════════ */
-function Tea(root, ctx) {
-  const vw = innerWidth, vh = innerHeight, D = Math.min(vw * .94, vh * .96), k = D * .97 / 100;
-  const u = el('div', 'uni u-tea'), tb = el('div', 'tbl');
-  tb.innerHTML = '<img src="img/s/tea.webp" alt="">';
-  Object.assign(tb.style, { width: D + 'px', height: D + 'px', marginLeft: -D / 2 + 'px', marginTop: -D / 2 + 'px' });
-  u.appendChild(tb); root.appendChild(u);
-  u.insertAdjacentHTML('beforeend', `<div class="u-head dark"><p>${C.the.name} · 6 pièces</p><h1>${C.the.universe}</h1></div><div class="u-hint dark"><span>Faites tourner la table</span></div>`);
-  const L = [{ s: 'plateau-chebka', x: 0, y: 0 }, { s: 'theiere-ciselee', x: -3, y: -3, r: -15 }, { s: 'verres-the-fes', x: 12, y: 10 }, { s: 'verres-the-fes', x: 14, y: -7 }, { s: 'verres-the-fes', x: 2, y: 15 },
-    { s: 'sucrier-medina', x: -29, y: 21 }, { s: 'tasses-cafe-emeraude', x: 28, y: -24, r: 30 }, { s: 'tasses-cafe-emeraude', x: 31, y: 19, r: -60 }, { s: 'boite-the-laquee', x: -27, y: -26, r: -35 }];
-  const els = L.map(o => { const e = piece({ ...o, k }); e._cx = o.x * k; e._cy = o.y * k; u.appendChild(e); return e; });
-  let ang = -38, va = 0, drag = null;
-  const render = () => {
-    tb.style.transform = `rotate(${ang}deg)`;
-    const a = ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-    els.forEach(e => place(e, vw / 2 + e._cx * c - e._cy * s, vh / 2 + e._cx * s + e._cy * c, 1, ang));
-  };
-  render();
-  const t0 = performance.now();
-  els.forEach((e, i) => setTimeout(() => drop(e, 0), 500 + i * 120));
-  const angAt = e => Math.atan2(e.clientY - vh / 2, e.clientX - vw / 2) * 180 / Math.PI;
-  ctx.on(u, 'pointerdown', e => { drag = { a: angAt(e), moved: 0, x: e.clientX, y: e.clientY }; u.setPointerCapture(e.pointerId); u.classList.add('drag'); va = 0; });
-  ctx.on(u, 'pointermove', e => {
-    if (!drag) return;
-    let d = angAt(e) - drag.a; if (d > 180) d -= 360; if (d < -180) d += 360;
-    ang += d; va = d; drag.a = angAt(e); drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
-  });
-  const end = e => { if (!drag) return; u.classList.remove('drag'); if (drag.moved > 6) suppressClick = true; else { va = 0; const pc = document.elementFromPoint(e.clientX, e.clientY)?.closest('.piece'); if (pc) { suppressClick = true; openCard(pc.dataset.slug, pc); } } drag = null; };
-  ctx.on(u, 'pointerup', end); ctx.on(u, 'pointercancel', end);
-  ctx.on(u, 'wheel', e => { e.preventDefault(); va += e.deltaY * .02; }, { passive: false });
-  ctx.loop(dt => {
-    const intro = clamp((performance.now() - t0) / 1600, 0, 1);
-    if (intro < 1) { ang = -38 * (1 - easeOut(intro)); }
-    else if (!drag) { ang += va * dt; va *= Math.pow(.94, dt); }
-    render();
-  });
-  return { tone: 'dark', ready: timeout(load('img/s/tea.webp'), 1500) };
-}
-
-/* ═════════════════ COUVERTS & LINGE : the drawer slides open ═════════════════ */
-function Drawer(root, ctx) {
+function fitZoom() {
   const vw = innerWidth, vh = innerHeight;
-  const H = Math.min(vh * .9, vw * .94 / .667), W = H * .667, k = W * .9 / 56;
-  const u = el('div', 'uni u-drawer'), d = el('div', 'drw');
-  d.innerHTML = '<img src="img/s/drawer.webp" alt="">';
-  Object.assign(d.style, { width: W + 'px', height: H + 'px', marginLeft: -W / 2 + 'px', marginTop: -H / 2 + 'px' });
-  u.appendChild(d); root.appendChild(u);
-  u.insertAdjacentHTML('beforeend', `<div class="u-head"><p>${C.couverts.name} · 6 pièces</p><h1>${C.couverts.universe}</h1></div>`);
-  const L = [{ s: 'menagere-doree', x: -15, y: -22 }, { s: 'couverts-nacre', x: 1, y: -22 }, { s: 'chemin-jacquard', x: 18, y: -20, cm: 30, r: 4 },
-    { s: 'nappe-ivoire-brodee', x: -9, y: 19, cm: 31, r: -3 }, { s: 'serviettes-lin-emeraude', x: 16, y: 13, r: 5 },
-    { s: 'ronds-serviette-laiton', x: 12, y: 33, cm: 6 }, { s: 'ronds-serviette-laiton', x: 19.5, y: 31, cm: 6 }, { s: 'ronds-serviette-laiton', x: 23, y: 37.5, cm: 6 }];
-  const els = L.map(o => { const e = piece({ ...o, k, x: W / 2 + o.x * k, y: H / 2 + o.y * k }); d.appendChild(e); return e; });
-  d.animate([{ transform: `translateY(${-H * 1.05}px)` }, { transform: 'translateY(12px)', offset: .82 }, { transform: 'translateY(0)' }], { duration: 1500, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'backwards', delay: 100 });
-  els.forEach((e, i) => { e.classList.add('in'); e.firstChild.animate([{ transform: 'translateY(-14px)' }, { transform: 'translateY(0)' }], { duration: 700, delay: 1250 + i * 50, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'backwards' }); });
-  return { tone: 'light', ready: timeout(load('img/s/drawer.webp'), 1500) };
+  if (wrap) zTarget = zoom = clamp(1, zMin, ZMAX());
+  else { const z = Math.min((vw - (vw <= 760 ? 48 : 200)) / WW, (vh - 220) / HH, ZMAX()); zTarget = zoom = Math.max(.35, z); }
+  camX = WW / 2; camY = HH / 2;
+}
+function render() {
+  const vw = innerWidth, vh = innerHeight, cx = vw / 2, cy = vh / 2;
+  for (const e of vis) {
+    let dx = e._wx - camX, dy = e._wy - camY;
+    if (wrap) { dx = mod(dx + WW / 2, WW) - WW / 2; dy = mod(dy + HH / 2, HH) - HH / 2; }
+    const sx = cx + dx * zoom, sy = cy + dy * zoom, hw = e._w * zoom / 2, hh = e._h * zoom / 2;
+    e._sx = sx; e._sy = sy;
+    const off = sx + hw < -40 || sx - hw > vw + 40 || sy + hh < -40 || sy - hh > vh + 40;
+    if (!off) e.style.transform = `translate3d(${sx - hw}px,${sy - hh}px,0) scale(${zoom})`;
+    else if (!e._off) e.style.transform = 'translate3d(-9999px,-9999px,0)';
+    e._off = off;
+  }
+  stage.style.backgroundPosition = `${cx - camX * zoom}px ${cy - camY * zoom}px`;
+  stage.style.backgroundSize = 700 * zoom + 'px auto';
+  if (labelOn) placeLabel(labelOn);
 }
 
-/* ═════════════════ BOUGIES : the console by candlelight ═════════════════ */
-function Console(root, ctx) {
-  const vw = innerWidth, vh = innerHeight;
-  const u = el('div', 'uni u-console'), wall = el('div', 'wall');
-  const WW = Math.max(vw, vh * 1.55);
-  wall.style.width = WW + 'px';
-  wall.innerHTML = '<img src="img/s/console.webp" alt="">';
-  const dark = el('div', 'dark'), glow = el('div', 'glow');
-  u.appendChild(wall); root.appendChild(u);
-  root.insertAdjacentHTML('beforeend', `<div class="u-head"><p>${C.bougies.name} · 6 pièces</p><h1>${C.bougies.universe}</h1></div><div class="u-hint"><span>${fine ? 'Promenez la lumière' : 'Glissez le long de la console'}</span></div>`);
-  // cover-fit the photo to find the console top edge
-  const iw = VH.scenes.console.w, ih = VH.scenes.console.h, sc = Math.max(WW / iw, vh / ih), offY = (vh - ih * sc) / 2;
-  const base = offY + .805 * ih * sc;
-  const k = Math.min(vh * .4 / 32, WW * .86 / 118);
-  const L = ['bougie-marbre-vert', 'bougie-nuit-ambre', 'diffuseur-cedre', 'bougie-riad', 'cloche-fleur-oranger', 'coffret-trois-nuits'];
-  const widths = L.map(s => { const v = viewOf(P[s]); return v.wcm * k; });
-  const gap = (WW * .86 - widths.reduce((a, b) => a + b, 0)) / (L.length - 1);
-  let x = WW * .07;
-  const els = L.map((s, i) => {
-    const v = viewOf(P[s]), w = v.wcm * k, h = v.hcm * k;
-    const e = piece({ s, k, x: x + w / 2, y: base - h / 2 + 2 });
-    const sh = el('div', 'floorshadow'); Object.assign(sh.style, { left: x + w / 2 + 'px', top: base + 'px', width: w * 1.15 + 'px', height: Math.max(10, w * .12) + 'px', position: 'absolute', zIndex: 1 });
-    wall.append(sh, e); x += w + gap; return e;
-  });
-  wall.append(dark, glow);
-  let lx = WW * .5, ly = base - vh * .2, tx = lx, ty = ly;
-  ctx.on(u, 'pointermove', e => { const r = wall.getBoundingClientRect(); tx = e.clientX - r.left; ty = e.clientY - r.top; }, { passive: true });
-  els.forEach((e, i) => { e.classList.add('in'); e.firstChild.animate([{ opacity: 0, transform: 'translateY(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 500 + i * 140, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' }); });
-  const t0 = performance.now();
-  ctx.loop(() => {
-    const t = (performance.now() - t0) / 1000;
-    if (!fine) { const r = u.scrollLeft; tx = r + vw / 2; ty = base - vh * .22; }
-    lx = lerp(lx, tx, .12); ly = lerp(ly, ty, .12);
-    const fl = 1 + Math.sin(t * 7.3) * .012 + Math.sin(t * 13.1) * .008;
-    dark.style.setProperty('--lx', lx + 'px'); dark.style.setProperty('--ly', ly + 'px');
-    dark.style.background = `radial-gradient(circle at ${lx}px ${ly}px, rgba(0,0,0,0) 0, rgba(0,0,0,.05) ${130 * fl}px, rgba(0,0,0,.6) ${420 * fl}px, rgba(0,0,0,.8) ${900 * fl}px)`;
-    glow.style.left = lx + 'px'; glow.style.top = ly + 'px';
-  });
-  return { tone: 'light', ready: timeout(load('img/s/console.webp'), 1500) };
+/* the object itself, not its baked shadow margin, takes the pointer; the smallest wins */
+function hitTest(x, y) {
+  let best = null, area = Infinity;
+  for (const e of vis) {
+    if (e._off) continue;
+    const hw = e._ow * zoom / 2, hh = e._oh * zoom / 2;
+    if (Math.abs(x - e._sx) <= hw && Math.abs(y - e._sy) <= hh && hw * hh < area) { best = e; area = hw * hh; }
+  }
+  return best;
 }
 
-/* ═════════════════ CHARIOTS : the salon, they roll in one by one ═════════════════ */
-function Salon(root, ctx) {
-  const vw = innerWidth, vh = innerHeight, mob = vw < 760;
-  const u = el('section', 'uni scrolling u-salon'), st = el('div', 'sticky'), room = el('div', 'room');
-  room.innerHTML = '<img src="img/s/salon.webp" alt="">';
-  st.appendChild(room); u.appendChild(st); root.appendChild(u);
-  const iw = VH.scenes.salon.w, ih = VH.scenes.salon.h;
-  const sc = Math.max(vw * 1.14 / iw, vh / ih), RW = iw * sc, RH = ih * sc, offY = (vh - RH) / 2;
-  Object.assign(room.style, { width: RW + 'px', height: RH + 'px', top: offY + 'px' });
-  const floor = Math.min(offY + RH * (mob ? .9 : .925), vh * (mob ? .8 : .86));
-  const L = VH.products.filter(p => p.col === 'chariots');
-  const k = (mob ? vw * .82 : Math.min(vw * .36, vh * .62 * 1.15)) / 88;
-  const els = L.map((p, i) => {
-    const v = viewOf(p), w = v.wcm * k, h = v.hcm * k;
-    const e = piece({ s: p.slug, k, x: 0, y: 0 });
-    e._w = w; e._h = h;
-    const sh = el('div', 'floorshadow'); sh.style.width = w * 1.05 + 'px'; sh.style.height = '30px'; e._sh = sh;
-    st.append(sh, e); e.classList.add('in'); return e;
-  });
-  const plac = el('div', 'placard'); st.appendChild(plac);
-  Object.assign(plac.style, mob ? { left: '20px', top: (offY + RH * .14) + 'px' } : { left: clamp(vw * .06, 20, 90) + 'px', top: (vh * .2) + 'px' });
-  const dots = el('div', 'dots', L.map(() => '<i></i>').join('') + '<span></span>');
-  Object.assign(dots.style, { left: '50%', transform: 'translateX(-50%)', bottom: '34px' }); st.appendChild(dots);
-  st.insertAdjacentHTML('beforeend', `<div class="u-head dark" style="position:absolute"><p>${C.chariots.name} · 6 pièces</p><h1>${C.chariots.universe}</h1></div><div class="u-hint dark" style="position:absolute"><span>Défilez</span></div>`);
-  let f = -.9, last = -1;
-  const setPlac = i => {
-    const p = L[i];
-    plac.style.opacity = 0;
-    setTimeout(() => { plac.innerHTML = `<p>Chariot ${String(i + 1).padStart(2, '0')} / 0${L.length}</p><h2>${p.name}</h2><span>${p.sub} · ${money(p.price)}</span>`; plac.style.opacity = 1; }, 220);
-    $$('i', dots).forEach((d, j) => d.classList.toggle('on', j === i));
+/* ───────── drag, throw, wheel, pinch, keys ───────── */
+let drag = null, suppressClick = false, labelOn = null;
+const pts = new Map();
+const isField = () => !body.classList.contains('gridview') && !flipping;
+stage.addEventListener('pointerdown', e => {
+  suppressClick = false; stage.style.cursor = '';
+  if (!isField() || e.button > 0) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), z: zTarget, moved: 99 }; return; }
+  drag = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, cx: camX, cy: camY, moved: 0, t: performance.now() };
+  vx = vy = 0; stage.setPointerCapture(e.pointerId); hideLabel();
+});
+stage.addEventListener('pointermove', e => {
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!drag) { hover(e); return; }
+  if (drag.pinch) { if (pts.size === 2) { const [a, b] = [...pts.values()]; zTarget = clamp(drag.z * Math.hypot(a.x - b.x, a.y - b.y) / drag.pinch, zMin, ZMAX()); } return; }
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+  if (drag.moved > 4) stage.classList.add('dragging');
+  if (drag.moved > 6 && open && innerWidth > 760) closeFocus();
+  camX = drag.cx - dx / zoom; camY = drag.cy - dy / zoom;
+  const now = performance.now(), dt = Math.max(1, now - drag.t) / 16.67;
+  vx = lerp(vx, -(e.clientX - drag.lx) / zoom / dt, .6); vy = lerp(vy, -(e.clientY - drag.ly) / zoom / dt, .6);
+  drag.lx = e.clientX; drag.ly = e.clientY; drag.t = now; dirty = true;
+  if (drag.moved > 20) $('#zoom').classList.add('used');
+});
+const up = e => {
+  pts.delete(e.pointerId);
+  if (!drag) return;
+  stage.classList.remove('dragging');
+  if (drag.pinch) { if (pts.size === 1) { const [q] = [...pts.values()]; drag = { x: q.x, y: q.y, lx: q.x, ly: q.y, cx: camX, cy: camY, moved: 99, t: performance.now() }; } else if (!pts.size) drag = null; return; }
+  if (performance.now() - drag.t > 90) vx = vy = 0;      // held still before letting go: no throw
+  if (drag.moved > 6) suppressClick = true;
+  else if (e.type === 'pointerup') {
+    vx = vy = 0;
+    const pc = hitTest(e.clientX, e.clientY);
+    if (pc) { suppressClick = true; focusOn(pc.dataset.slug, pc); }
+  }
+  drag = null;
+};
+stage.addEventListener('click', e => { if (suppressClick && !e.target.closest('.gc')) { suppressClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+stage.addEventListener('wheel', e => {
+  if (!isField()) { if (flipping && e.ctrlKey) e.preventDefault(); return; }
+  e.preventDefault(); hideLabel();
+  const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+  if (e.ctrlKey) { zTarget = clamp(zTarget * Math.exp(-e.deltaY * k * .01), zMin, ZMAX()); return; }
+  camX += clamp(e.deltaX * k, -160, 160) / zoom; camY += clamp(e.deltaY * k, -160, 160) / zoom; dirty = true;
+  $('#zoom').classList.add('used');
+}, { passive: false });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (body.classList.contains('cart-open')) toggleCart(false); else if (body.classList.contains('focus')) closeFocus(); else closeGroups(); return; }
+  if (!isField() || body.classList.contains('focus') || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (m) { e.preventDefault(); vx += m[0] * 9 / zoom; vy += m[1] * 9 / zoom; }
+});
+$$('#zoom [data-z]').forEach(b => b.onclick = () => { zTarget = clamp(zTarget * (b.dataset.z > 0 ? 1.3 : 1 / 1.3), zMin, ZMAX()); $('#zoom').classList.add('used'); });
+// a keyboard focus on a piece brings it to the centre of the field
+field.addEventListener('focusin', e => { const pc = e.target.closest('.pc'); if (pc && isField() && pc._off !== undefined && (pc._sx < 80 || pc._sx > innerWidth - 80 || pc._sy < 80 || pc._sy > innerHeight - 80)) { camX += (pc._sx - innerWidth / 2) / zoom; camY += (pc._sy - innerHeight / 2) / zoom; dirty = true; } });
+
+function bound() {   // a small set does not wrap: keep it in view, with a soft edge
+  if (wrap) return;
+  const sx = Math.max(0, (WW * zoom - innerWidth) / 2 + 40) / zoom, sy = Math.max(0, (HH * zoom - innerHeight) / 2 + 60) / zoom;
+  const tx = clamp(camX, WW / 2 - sx, WW / 2 + sx), ty = clamp(camY, HH / 2 - sy, HH / 2 + sy);
+  if (!drag) { camX = lerp(camX, tx, .12); camY = lerp(camY, ty, .12); if (Math.abs(camX - tx) > .5 || Math.abs(camY - ty) > .5) dirty = true; }
+}
+let last = performance.now();
+(function loop(now) {
+  const dt = Math.min(3, (now - last) / 16.67); last = now;
+  if (!drag && (Math.abs(vx) > .01 || Math.abs(vy) > .01)) { camX += vx * dt; camY += vy * dt; const fr = Math.pow(.935, dt); vx *= fr; vy *= fr; dirty = true; }
+  if (Math.abs(zTarget - zoom) > .0005) { zoom = lerp(zoom, zTarget, RM ? 1 : .16); dirty = true; }
+  bound();
+  if (dirty && !flipping && !body.classList.contains('gridview')) { render(); dirty = false; }
+  requestAnimationFrame(loop);
+})(last);
+
+/* ───────── hover label: + Name · price, pinned to the piece ───────── */
+function hover(e) {
+  if (e.pointerType !== 'mouse' || body.classList.contains('focus') || !isField()) return;
+  const pc = hitTest(e.clientX, e.clientY);
+  stage.style.cursor = pc ? 'pointer' : '';
+  if (pc === labelOn) return;
+  if (!pc) { hideLabel(); return; }
+  labelOn = pc; $('b', label).textContent = pc._p.name; $('em', label).textContent = money(pc._p.price);
+  placeLabel(pc); label.classList.add('on');
+}
+function placeLabel(pc) {
+  const x = pc._sx - pc._ow * zoom * .34, y = pc._sy + pc._oh * zoom * .28;
+  label.style.left = Math.round(x) + 'px'; label.style.top = Math.round(y) + 'px';
+}
+function hideLabel() { labelOn = null; label.classList.remove('on'); }
+stage.addEventListener('pointerleave', hideLabel);
+
+/* clicks: a link is a link for keyboards and new tabs, the field handles the pointer */
+document.addEventListener('click', e => {
+  const pc = e.target.closest('.pc');
+  const box = e.target.closest('.gc .box');
+  if (!pc && !box) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // let a new tab open
+  e.preventDefault();
+  if (suppressClick) { suppressClick = false; return; }
+  const slug = (pc || box).dataset.slug || box.closest('.gc').dataset.slug;
+  focusOn(slug, bySlug[slug]);
+});
+
+/* ───────── grid view (the same pieces, folded with Flip) ───────── */
+const cards = {};
+grid.innerHTML = pieces.map(e => { const p = e._p; return `<div class="gc" role="listitem" data-slug="${p.slug}"><div class="box" data-slug="${p.slug}"><div class="slot"></div><span class="go sb dark small" aria-hidden="true"><span class="t" data-label="voir">voir</span><span class="ic">→</span></span></div><div class="meta"><b>${p.name}</b><span>${money(p.price)}</span></div></div>`; }).join('');
+rollAll(grid);
+$$('.gc', grid).forEach(g => cards[g.dataset.slug] = g);
+let isGrid = false;
+function gridSize(e) {
+  const box = $('.box', cards[e.dataset.slug]), w = box.clientWidth || 300;
+  sizeTo(e, w * .74 * clamp(Math.sqrt(e._cm / 45), .42, 1));
+}
+function setGrid(on, { animate = true } = {}) {
+  if (on === isGrid) return;
+  closeGroups(); hideLabel();
+  const live = pieces.filter(e => !e.classList.contains('out'));
+  const state = hasFlip && animate && !RM ? Flip.getState(live) : null;
+  isGrid = on;
+  if (on) {
+    body.classList.add('gridview'); grid.setAttribute('aria-hidden', 'false'); field.setAttribute('aria-hidden', 'true');
+    scrollTo(0, 0);
+    pieces.forEach(e => { $('.slot', cards[e.dataset.slug]).appendChild(e); e.style.transform = ''; e.style.visibility = ''; e._off = undefined; gridSize(e); });
+  } else {
+    body.classList.remove('gridview'); grid.setAttribute('aria-hidden', 'true'); field.removeAttribute('aria-hidden');
+    pieces.forEach(e => field.appendChild(e));
+    layout(); if (!wrap) fitZoom(); render();
+  }
+  updateViewBtn();
+  if (state) {
+    flipping = true;
+    Flip.from(state, { duration: 1.05, ease: 'power2.inOut', absolute: true, stagger: .008, simple: true,
+      onComplete: () => { gsap.set(pieces, { clearProps: 'transform,position,top,left,translate,rotate,scale' }); flipping = false; dirty = true; if (!isGrid) render(); } });
+  }
+  syncHash();
+}
+function updateViewBtn() {
+  const b = $('#viewBtn'), t = $('.t', b);
+  t.dataset.label = isGrid ? 'vue libre' : 'vue grille'; roll(t);
+  $('.ic i', b).className = isGrid ? 'dots free' : 'dots';
+  b.setAttribute('aria-pressed', isGrid); b.setAttribute('aria-label', t.dataset.label);
+}
+$('#viewBtn').onclick = () => setGrid(!isGrid);
+
+/* ───────── filters ───────── */
+let filter = null;
+const fp = $('#filterPills');
+fp.innerHTML = `<button class="pill x" data-close="filter" aria-label="Fermer les filtres"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
+  <button class="pill" data-f="" aria-pressed="true">tout <small>${pieces.length}</small></button>` +
+  VH.collections.map(c => `<button class="pill" data-f="${c.id}" aria-pressed="false">${c.name.toLowerCase()} <small>${VH.products.filter(p => p.col === c.id).length}</small></button>`).join('');
+$$('[data-f]', fp).forEach(b => b.onclick = () => setFilter(b.dataset.f || null));
+function setFilter(id, { animate = true } = {}) {
+  if (id === filter) return;
+  hideLabel();
+  const before = pieces.filter(e => !e.classList.contains('out'));
+  const state = hasFlip && animate && !RM ? Flip.getState(before) : null;
+  filter = id;
+  pieces.forEach(e => { const out = !!id && e._p.col !== id; e.classList.toggle('out', out); cards[e.dataset.slug].classList.toggle('out', out); e.toggleAttribute('inert', out); });
+  vis = pieces.filter(e => !e.classList.contains('out'));
+  $$('[data-f]', fp).forEach(b => b.setAttribute('aria-pressed', (b.dataset.f || null) === id));
+  $('#filterBtn .t').dataset.label = id ? C[id].name.toLowerCase() : 'filtrer'; roll($('#filterBtn .t'));
+  if (isGrid) vis.forEach(gridSize);
+  else { layout(); fitZoom(); render(); }
+  if (state) {
+    flipping = true;
+    Flip.from(state, { targets: vis, duration: .95, ease: 'power2.inOut', absolute: !isGrid, stagger: .01, simple: true,
+      onEnter: els => gsap.fromTo(els, { opacity: 0, scale: .85 }, { opacity: 1, scale: 1, duration: .6, delay: .35, ease: 'power2.out' }),
+      onComplete: () => { gsap.set(pieces, { clearProps: 'transform,position,top,left,opacity,scale,translate,rotate' }); flipping = false; dirty = true; } });
+  }
+  syncHash();
+}
+
+/* bottom bar groups open in place */
+const groups = { menu: $('#menuGrp'), filter: $('#filterGrp') };
+function openGroup(n) { $('#bar').classList.toggle('has-open', !!n); Object.entries(groups).forEach(([k, g]) => { g.classList.toggle('open', k === n); $('.pills', g).inert = k !== n; $('.sb', g).setAttribute('aria-expanded', k === n); }); }
+function closeGroups() { openGroup(null); }
+$('#menuBtn').onclick = () => openGroup('menu');
+$('#filterBtn').onclick = () => openGroup('filter');
+$$('[data-close]').forEach(b => b.onclick = closeGroups);
+$$('#menuPills a[href^="#/"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); closeGroups(); const h = a.getAttribute('href').slice(2); if (h === 'maison') openMaison(true); else if (h === 'boutique') { closeFocus('switch'); setFilter(null); setGrid(true); syncHash(); } }));
+
+/* ───────── focus panel ───────── */
+const focusEl = $('#focus'), fBody = $('#fBody'), fly = $('#fly');
+let open = null;   // { slug | maison, pushed, src }
+const SERV = `<div class="f-serv"><div><b>Livraison</b>Tanger 20 MAD, partout au Maroc 35 MAD</div><div><b>Paiement</b>À la livraison</div><div><b>Cadeau</b>Emballage offert, carte écrite à la main</div><div><b>Showroom</b>Avenue Youssef Ibn Tachfine, Tanger</div></div>`;
+function pieceHTML(p) {
+  const c = C[p.col], mates = VH.products.filter(q => q.col === p.col);
+  return `<p class="f-k">${c.universe} · ${mates.length} pièces</p><h2 class="f-h" id="fTitle">${c.name}</h2>
+    <div class="f-main"><div class="f-thumbs" role="group" aria-label="Les pièces de la collection">${mates.map(q => `<button data-s="${q.slug}" aria-label="${q.name}" aria-current="${q.slug === p.slug}"><img src="${F[q.slug].src}" alt=""></button>`).join('')}</div>
+      <div class="f-stage"><img id="fImg" alt=""></div></div>
+    <div class="f-info"><h3 id="fName"></h3><div class="f-row"><span id="fSub"></span><span class="price" id="fPrice"></span></div><p class="f-desc" id="fDesc"></p>
+      <div class="f-cta"><button class="sb dark" id="addBtn"><span class="t" data-label="ajouter à la sélection">ajouter à la sélection</span><span class="ic" aria-hidden="true">+</span></button>
+      <button class="sb light" id="colBtn"><span class="t" data-label="toute la collection">toute la collection</span><span class="ic" aria-hidden="true">→</span></button></div>${SERV}</div>`;
+}
+function fill(p, swap) {
+  const im = $('#fImg'), big = p.top || p.img;
+  im.src = big.src; im.alt = p.name;
+  if (swap) { im.classList.remove('swap'); void im.offsetWidth; im.classList.add('swap'); }
+  $('#fName').textContent = p.name; $('#fSub').textContent = p.sub;
+  $('#fPrice').innerHTML = `${p.price.toLocaleString('fr-FR').replace(/\s/g, ' ')}<small>MAD</small>`;
+  $('#fDesc').textContent = p.desc;
+  $$('.f-thumbs button', fBody).forEach(b => b.setAttribute('aria-current', b.dataset.s === p.slug));
+}
+function focusOn(slug, src) {
+  const p = P[slug]; if (!p) return;
+  closeGroups(); hideLabel();
+  const same = open && !open.maison && P[open.slug].col === p.col;
+  if (open && same) { open.slug = slug; fill(p, true); history.replaceState(null, '', '#/p/' + slug); return; }
+  fBody.innerHTML = pieceHTML(p); rollAll(fBody); fill(p, false); fBody.scrollTop = 0;
+  $$('.f-thumbs button', fBody).forEach(b => b.onclick = () => focusOn(b.dataset.s));
+  $('#addBtn').onclick = () => { addToCart(open.slug, 1); flyToBag(); };
+  $('#colBtn').onclick = () => { const col = P[open.slug].col; closeFocus('switch'); setFilter(col); };
+  const wasOpen = !!open;
+  const pushed = wasOpen ? open.pushed : location.hash !== '#/p/' + slug;
+  if (!wasOpen && pushed) history.pushState({ f: 1 }, '', '#/p/' + slug); else history.replaceState(history.state, '', '#/p/' + slug);
+  open = { slug, pushed, src: src && !isGrid ? src : null };
+  showPanel(open.src);
+}
+let focusT;
+function showPanel(src) {
+  focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; $('#fClose').inert = false;
+  const go = () => { body.classList.add('focus'); clearTimeout(focusT); focusT = setTimeout(() => open && focusEl.focus({ preventScroll: true }), 820); };
+  if (!src || RM || src._off) { go(); return; }
+  // the piece flies from the field into the panel while the panel slides in
+  const im = $('#fImg');
+  const run = () => {
+    const pr = focusEl.getBoundingClientRect(), ir = im.getBoundingClientRect();
+    const ph = innerWidth <= 760, ox = ph ? 0 : -pr.left, oy = ph ? (innerHeight - pr.height) - pr.top : 0;
+    const objMax = Math.max(ir.width, ir.height), pad = (src._f.pad || 0) * objMax;
+    const f = src._f, s = objMax / (Math.max(f.w, f.h) / (1 + 2 * (f.pad || 0)));
+    const tw = f.w * s, th = f.h * s, tx = ir.left + ox + ir.width / 2 - tw / 2, ty = ir.top + oy + ir.height / 2 - th / 2;
+    const a = src.getBoundingClientRect();
+    const c = new Image(); c.src = src.firstChild.src; c.style.width = a.width + 'px'; c.style.height = a.height + 'px'; fly.appendChild(c);
+    src.style.opacity = '0'; im.style.opacity = '0';
+    const k = tw / a.width;
+    c.animate([{ transform: `translate(${a.left}px,${a.top}px) scale(1)` }, { transform: `translate(${tx}px,${ty}px) scale(${k})` }], { duration: 820, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' })
+      .onfinish = () => { im.style.opacity = ''; c.remove(); src.style.opacity = ''; };
+    void pad;
   };
-  ctx.loop(dt => {
-    const max = u.offsetHeight - vh, pr = clamp(scrollY / Math.max(1, max), 0, 1);
-    const target = -.9 + pr * (L.length - 1 + .9);
-    const prev = f; f = lerp(f, target, .085);
-    const vel = (f - prev) / Math.max(dt, .3);
-    room.style.transform = `translate3d(${-(RW - vw) * clamp((f + .9) / (L.length - .1), 0, 1)}px,0,0)`;
-    els.forEach((e, i) => {
-      const d = i - f, x = vw / 2 + d * (mob ? vw * .95 : vw * .62), wob = clamp(-vel * 60, -2.2, 2.2), bob = Math.abs(Math.sin(f * Math.PI * 3)) * Math.min(2, Math.abs(vel) * 90);
-      e.style.transform = `translate3d(${x - e._d.bw / 2}px,${floor - e._h - bob}px,0) rotate(${wob}deg)`;
-      e.style.transformOrigin = '50% 100%';
-      e._sh.style.left = x + 'px'; e._sh.style.top = floor - 4 + 'px'; e._sh.style.opacity = clamp(1 - Math.abs(d) * .6, 0, 1);
-    });
-    const near = clamp(Math.round(f), 0, L.length - 1);
-    if (near !== last) { last = near; setPlac(near); }
-  });
-  return { tone: 'dark', ready: timeout(load('img/s/salon.webp'), 1500) };
+  if (im.complete && im.naturalWidth) { run(); go(); } else { im.onload = () => { im.onload = null; run(); }; go(); }
 }
-
-/* ═════════════════ VERRERIE : inside the walnut cabinet ═════════════════ */
-function Cabinet(root, ctx) {
-  const vw = innerWidth, vh = innerHeight, mob = vw < 760;
-  const L = VH.products.filter(p => p.col === 'verrerie');
-  const u = el('section', 'uni scrolling u-cabinet'), st = el('div', 'sticky');
-  const inside = el('div', 'inside'), track = el('div', 'track'), whole = el('div', 'whole');
-  whole.innerHTML = '<div class="bgblur"></div><img src="img/s/cabinet.webp" alt="">';
-  st.append(inside, track, el('div', 'post l'), el('div', 'post r'), el('div', 'glass'), whole);
-  u.appendChild(st); root.appendChild(u);
-  st.insertAdjacentHTML('beforeend', `<div class="u-head" style="position:absolute;z-index:10"><p>${C.verrerie.name} · 6 pièces</p><h1>${C.verrerie.universe}</h1></div><div class="u-hint" style="position:absolute;z-index:8"><span>Défilez dans la vitrine</span></div>`);
-  const pitch = vh * (mob ? .8 : .66), startY = vh * .62;
-  u.style.height = (vh * 1.6 + L.length * pitch + vh * .6) + 'px';
-  const els = L.map((p, i) => {
-    const v = viewOf(p), hpx = clamp(p.cm * vh * .021, vh * .3, vh * (mob ? .4 : .6)), k = Math.min(hpx / v.hcm, vw * (mob ? .6 : .34) / v.wcm);
-    const side = i % 2 ? 1 : -1, x = vw / 2 + side * (mob ? vw * .12 : vw * .16), y = startY + i * pitch;
-    const e = piece({ s: p.slug, k, x, y, sweep: true });
-    e.classList.add('in'); track.appendChild(e);
-    const lb = el('div', 'label' + (side < 0 ? '' : ' r'), `<p>${String(i + 1).padStart(2, '0')} · ${p.sub}</p><h2>${p.name}</h2><span>${money(p.price)}</span>`);
-    Object.assign(lb.style, side < 0 ? { left: (mob ? vw * .5 : vw * .56) + 'px', top: y - 40 + 'px' } : { right: (mob ? vw * .5 : vw * .56) + 'px', top: y - 40 + 'px' });
-    if (mob) { lb.style.top = y + v.hcm * k / 2 + 10 + 'px'; Object.assign(lb.style, side < 0 ? { left: '28px' } : { right: '28px' }); }
-    track.appendChild(lb);
-    return e;
-  });
-  // where the velvet sits in the full cabinet photo, to zoom into it
-  const cb = VH.scenes.cabinet, vb = cb.velvet;
-  const img = $('img', whole);
-  let fit = 1;
-  const measure = () => { const dh = vh, dw = dh * cb.w / cb.h; fit = Math.max(vw / ((vb[2] - vb[0]) * dw), vh / ((vb[3] - vb[1]) * dh)) * 1.04; img.style.transformOrigin = `${(vb[0] + vb[2]) / 2 * 100}% ${(vb[1] + vb[3]) / 2 * 100}%`; };
-  measure();
-  let sY = 0;
-  const head = $('.u-head', st);
-  ctx.loop(() => {
-    sY = lerp(sY, scrollY, .16);
-    head.style.opacity = clamp(1 - (sY - vh * .7) / (vh * .25), 0, 1);
-    const a = clamp(sY / (vh * .95), 0, 1), z = Math.pow(fit, easeOut(a) * 1.0);
-    img.style.transform = `scale(${z})`;
-    whole.style.opacity = clamp(1 - (a - .72) / .28, 0, 1);
-    whole.style.visibility = a >= 1 ? 'hidden' : 'visible';
-    const ty = -Math.max(0, sY - vh * .6);
-    track.style.transform = `translate3d(0,${ty}px,0)`;
-    inside.style.backgroundPosition = `0 ${ty * .85}px`;
-  });
-  return { tone: 'light', ready: timeout(Promise.all([load('img/s/cabinet.webp'), load('img/s/velvet-tile.webp')]), 1500) };
+/* mode: undefined = the visitor closed it (Back pops our entry), 'history' = Back already did,
+   'switch' = closing on the way to another state (replace, never an async back) */
+function closeFocus(mode) {
+  if (!open) return;
+  const o = open; open = null; clearTimeout(focusT);
+  body.classList.remove('focus'); focusEl.setAttribute('aria-hidden', 'true'); focusEl.inert = true; $('#fClose').inert = true;
+  if (mode !== 'history') { if (o.pushed && !mode) { ignorePop = true; history.back(); } else history.replaceState(null, '', baseHash()); }
+  const back = bySlug[o.slug], had = focusEl.contains(document.activeElement) || document.activeElement === $('#fClose');
+  if (had && back && !isGrid && !back.classList.contains('out') && mode !== 'switch') setTimeout(() => back.focus({ preventScroll: true }), 50);
 }
+focusEl.inert = true; $('#fClose').inert = true;
+$('#fClose').onclick = () => closeFocus();
+// a press on the open field closes the panel; a press on a piece swaps it instead
+stage.addEventListener('pointerdown', e => { if (open && innerWidth > 760 && !e.target.closest('.gc') && !(isField() && hitTest(e.clientX, e.clientY))) closeFocus(); }, true);
 
-/* ═════════════════ BOUTIQUE : every piece ═════════════════ */
-function Shop(root, ctx) {
-  const s = el('section', 'shop');
-  s.innerHTML = `<div class="shop-head"><h1>La boutique<small>${VH.products.length} pièces</small></h1><div class="pills"><button class="on" data-f="">Tout</button>${VH.collections.map(c => `<button data-f="${c.id}">${c.name}</button>`).join('')}</div></div><div class="grid"></div>`;
-  const g = $('.grid', s);
-  VH.products.forEach((p, i) => {
-    const c = el('div', 'cell'); c.dataset.slug = p.slug; c.dataset.col = p.col;
-    c.innerHTML = `<div class="ph"><img class="${p.angle === 'top' ? 'topv' : 'front'}" src="${p.img.src}" alt="${p.name}" loading="lazy"></div><div class="meta"><div><b>${p.name}</b><small>${C[p.col].name}</small></div><span class="pr">${money(p.price)}</span></div>`;
-    c.classList.add('pop'); c.style.animationDelay = Math.min(i, 12) * 40 + 'ms';
-    g.appendChild(c);
-  });
-  $$('.pills button', s).forEach(b => ctx.on(b, 'click', () => {
-    $$('.pills button', s).forEach(x => x.classList.toggle('on', x === b));
-    let n = 0;
-    $$('.cell', g).forEach(c => { const show = !b.dataset.f || c.dataset.col === b.dataset.f; c.classList.toggle('hide', !show); c.classList.remove('pop'); if (show) { void c.offsetWidth; c.classList.add('pop'); c.style.animationDelay = Math.min(n++, 12) * 40 + 'ms'; } });
-  }));
-  root.appendChild(s);
-  return { tone: 'dark', ready: load('img/s/marble-tile.webp') };
-}
-
-/* ═════════════════ LA MAISON ═════════════════ */
-function About(root) {
-  const s = el('section', 'about');
+/* la maison, in the same panel */
+function openMaison(push) {
+  closeGroups(); hideLabel();
   const H = { 1: '10h30 – 20h30', 2: '10h30 – 20h30', 3: '10h30 – 20h30', 4: '10h30 – 20h30', 5: '10h30 – 12h30 · 13h30 – 20h30', 6: '10h30 – 20h30', 0: 'Fermé' };
   const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], today = new Date().getDay();
-  s.innerHTML = `<div class="a-grid"><div>
-      <p class="k">La maison</p><h1>Vogue Home,<br>Tanger</h1>
-      <p class="lede">Une adresse pour celles et ceux qui reçoivent. Porcelaine, cristal, linge brodé, bougies et objets de caractère, choisis un par un pour composer des tables qui se souviennent.</p>
-      <p class="body">Au showroom de l’avenue Youssef Ibn Tachfine, plus de trois mille pièces attendent d’être touchées, comparées, assemblées. L’équipe vous aide à composer un service, une table de fête ou un cadeau, et chaque pièce part emballée à la main.</p>
-      <p class="body">Les grandes maisons européennes y côtoient l’artisanat marocain, le zellige, la chebka, le laiton ciselé, pour une table à la fois d’ici et d’ailleurs.</p>
-    </div><div class="info">
-      <h3>Le showroom</h3><address>Avenue Youssef Ibn Tachfine<br>Résidence Chahbae C · Tanger<br>06 61 50 74 62</address>
-      <ul class="hours">${[1, 2, 3, 4, 5, 6, 0].map(d => `<li class="${d === today ? 'today' : ''}"><span>${days[d]}</span><span>${H[d]}</span></li>`).join('')}</ul>
-      <div class="facts"><div><b>20 MAD</b>livraison à Tanger</div><div><b>35 MAD</b>partout au Maroc</div><div><b>Offert</b>emballage cadeau</div><div><b>À la livraison</b>paiement</div></div>
-    </div></div>`;
-  // a few pieces set along the foot of the page, clear of the text
-  const strip = el('div', 'a-strip');
-  [['tasses-cafe-emeraude', 120, -30], ['sous-assiette-perlee', 190, 0], ['bougie-marbre-vert', 130, 0], ['verres-the-fes', 70, 0]].forEach(([sl, sz, r]) => {
-    const p = P[sl], im = (sl === 'bougie-marbre-vert' || sl === 'verres-the-fes') && p.top ? p.top : p.img, d = el('img', 'deco');
-    d.src = im.src; d.alt = ''; Object.assign(d.style, { width: sz + 'px', transform: `rotate(${r}deg)` });
-    strip.appendChild(d);
-  });
-  s.appendChild(strip);
-  root.appendChild(s);
-  return { tone: 'light', ready: load('img/s/linen-tile.webp?v=2') };
+  fBody.innerHTML = `<p class="f-k">La maison</p><h2 class="f-h" id="fTitle">Vogue Home, Tanger</h2>
+    <p class="m-lede">Une adresse pour celles et ceux qui reçoivent. Porcelaine, cristal, linge brodé, bougies et objets de caractère, choisis un par un pour composer des tables qui se souviennent.</p>
+    <p class="m-body">Au showroom de l’avenue Youssef Ibn Tachfine, plus de trois mille pièces attendent d’être touchées, comparées, assemblées. L’équipe vous aide à composer un service, une table de fête ou un cadeau, et chaque pièce part emballée à la main.</p>
+    <p class="m-body">Les grandes maisons européennes y côtoient l’artisanat marocain, le zellige, la chebka, le laiton ciselé, pour une table à la fois d’ici et d’ailleurs.</p>
+    <div class="m-info"><h4>Le showroom</h4><address>Avenue Youssef Ibn Tachfine<br>Résidence Chahbae C · Tanger<br><a href="tel:+212661507462">06 61 50 74 62</a></address>
+    <ul class="hours">${[1, 2, 3, 4, 5, 6, 0].map(d => `<li class="${d === today ? 'today' : ''}"><span>${days[d]}</span><span>${H[d]}</span></li>`).join('')}</ul></div>
+    <div class="f-cta"><a class="sb dark" href="https://wa.me/212661507462" target="_blank" rel="noopener"><span class="t" data-label="nous écrire sur WhatsApp">nous écrire sur WhatsApp</span><span class="ic" aria-hidden="true">→</span></a></div>${SERV}`;
+  rollAll(fBody); fBody.scrollTop = 0;
+  let pushed;
+  if (open) { pushed = open.pushed; history.replaceState(history.state, '', '#/maison'); }
+  else { pushed = push && location.hash !== '#/maison'; if (pushed) history.pushState({ f: 1 }, '', '#/maison'); }
+  open = { maison: true, slug: null, pushed, src: null };
+  showPanel(null);
 }
 
-/* ═════════════════ the product card (Palmer-style half panel) ═════════════════ */
-const card = $('#card'), cardImg = $('#cardImg'), thumbs = $('#cardThumbs'), info = $('#cardInfo'), fly = $('#fly');
-let open = null; // { slug, src, pushed, srcEl }
-function openCard(slug, srcEl) {
-  const p = P[slug]; if (!p || open) return;
-  const fromView = srcEl && srcEl._d ? srcEl._d.view : 'main';
-  const views = [];
-  const first = fromView === 'top' && p.top ? p.top : p.img;
-  views.push({ im: first, top: first === p.top || p.angle === 'top' });
-  const other = first === p.top ? p.img : p.top;
-  if (other) views.push({ im: other, top: other === p.top || p.angle === 'top' });
-  views.push({ im: p.img, top: p.angle === 'top', z: 2.2, o: '38% 42%' }, { im: p.img, top: p.angle === 'top', z: 2.8, o: '62% 62%' });
-  thumbs.innerHTML = views.map((v, i) => `<button class="${i ? '' : 'on'}" data-i="${i}" style="transition-delay:${.5 + i * .06}s"><img src="${v.im.src}" alt="" style="${v.z ? `transform:scale(${v.z});transform-origin:${v.o}` : ''}"></button>`).join('');
-  const setView = i => { const v = views[i]; cardImg.src = v.im.src; cardImg.className = v.top ? 'topv' : 'front'; cardImg.style.transformOrigin = v.o || '50% 50%'; cardImg.style.transform = v.z ? `scale(${v.z})` : 'none'; $$('button', thumbs).forEach((b, j) => b.classList.toggle('on', j === i)); };
-  $$('button', thumbs).forEach(b => b.onclick = () => setView(+b.dataset.i));
-  setView(0);
-  const inCol = cur && cur.view === p.col;
-  let qty = 1;
-  info.innerHTML = `<p class="k">${C[p.col].name} · ${C[p.col].universe}</p><h2>${p.name}</h2><p class="sub">${p.sub}</p>
-    <p class="price">${money(p.price).replace(' MAD', '')}<small>MAD</small></p><p class="desc">${p.desc}</p>
-    <p class="dims">Dimension principale ${String(p.cm).replace('.', ',')} cm</p>
-    <div class="buy"><div class="qty"><button data-q="-1" aria-label="Moins">−</button><span>1</span><button data-q="1" aria-label="Plus">+</button></div>
-      <button class="btn solid" id="addBtn">Ajouter à la sélection</button>
-      ${inCol ? '' : `<button class="btn line" id="exploreBtn">Explorer ${C[p.col].name.toLowerCase()} →</button>`}</div>
-    <div class="serv"><div><b>Livraison</b>Tanger 20 MAD, partout au Maroc 35 MAD</div><div><b>Paiement</b>À la livraison</div><div><b>Cadeau</b>Emballage offert, carte écrite à la main</div><div><b>Showroom</b>Retrait possible, avenue Youssef Ibn Tachfine</div></div>`;
-  $$('[data-q]', info).forEach(b => b.onclick = () => { qty = clamp(qty + +b.dataset.q, 1, 20); $('.qty span', info).textContent = qty; });
-  $('#addBtn').onclick = () => { addToCart(slug, qty); flyToBag(); };
-  const ex = $('#exploreBtn'); if (ex) ex.onclick = () => { closeCard(false, () => go('c/' + p.col)); };
-  $('.card-scroll', card).scrollTop = 0;
-  const pushed = location.hash !== '#/p/' + slug;
-  if (pushed) history.pushState({ card: 1 }, '', '#/p/' + slug);
-  open = { slug, pushed, srcEl: srcEl && srcEl._d ? srcEl : null };
-  document.body.classList.add('card-open');
-  card.setAttribute('aria-hidden', 'false');
-  if (open.srcEl) flight(open.srcEl, true);
+/* ───────── routing: the hash mirrors the state, back closes the panel ───────── */
+let ignorePop = false;
+function baseHash() { return filter ? '#/c/' + filter : isGrid ? '#/boutique' : '#/'; }
+function syncHash() { if (!open) history.replaceState(null, '', baseHash()); }
+function parse(h = location.hash) {
+  const m = h.replace(/^#\/?/, '').split('/');
+  if (m[0] === 'p' && P[m[1]]) return { focus: m[1] };
+  if (m[0] === 'c' && C[m[1]]) return { filter: m[1] };
+  if (m[0] === 'boutique') return { grid: true };
+  if (m[0] === 'maison') return { maison: true };
+  return {};
 }
-function rectOfPiece(e) {
-  const d = e._d, r = e.getBoundingClientRect();
-  const s = r.width / d.bw;   // the piece may be scaled (zoom) or lifted
-  const tr = getComputedStyle(d.img).transform;
-  let rot = d.r;
-  if (tr && tr !== 'none') { const m = new DOMMatrix(tr); rot = Math.atan2(m.b, m.a) * 180 / Math.PI; }
-  return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: d.w * s, h: d.h * s, rot };
-}
-function flight(srcEl, out, done) {
-  const d = srcEl._d, a = rectOfPiece(srcEl);
-  cardImg.classList.add('hidden');
-  const b0 = cardImg.getBoundingClientRect();
-  if (!b0.width || cardImg.style.transform !== 'none' || cardImg.src.indexOf(d.img.getAttribute('src')) < 0) { cardImg.classList.remove('hidden'); d.img.style.visibility = out ? 'hidden' : ''; done && done(); return; }
-  const c = document.createElement('img'); c.src = d.img.src; c.className = srcEl.classList.contains('topv') ? 'topv' : 'front';
-  Object.assign(c.style, { width: a.w + 'px', height: a.h + 'px', transformOrigin: '50% 50%', filter: getComputedStyle(srcEl).filter });
-  fly.appendChild(c);
-  d.img.style.visibility = 'hidden';
-  const A = `translate(${a.cx - a.w / 2}px,${a.cy - a.h / 2}px) rotate(${a.rot}deg) scale(1)`;
-  let rot0 = a.rot % 360; if (rot0 > 180) rot0 -= 360; if (rot0 < -180) rot0 += 360;
-  const B = `translate(${b0.left + b0.width / 2 - a.w / 2}px,${b0.top + b0.height / 2 - a.h / 2}px) rotate(0deg) scale(${b0.width / a.w})`;
-  const Am = `translate(${a.cx - a.w / 2}px,${a.cy - a.h / 2}px) rotate(${rot0}deg) scale(1)`;
-  const anim = c.animate(out ? [{ transform: Am }, { transform: B }] : [{ transform: B }, { transform: Am }], { duration: out ? 950 : 800, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' });
-  anim.onfinish = () => {
-    if (out) cardImg.classList.remove('hidden'); else d.img.style.visibility = '';
-    c.remove(); done && done();
-  };
-  if (!out) cardImg.classList.add('hidden');
-}
-function closeCard(fromHistory, then) {
-  if (!open) return;
-  const o = open; open = null;
-  const finish = () => { document.body.classList.remove('card-open'); card.setAttribute('aria-hidden', 'true'); };
-  const src = o.srcEl && document.contains(o.srcEl) ? o.srcEl : null;
-  if (src) {
-    const r = src.getBoundingClientRect();
-    const onScreen = r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
-    if (onScreen) { flight(src, false); } else src._d.img.style.visibility = '';
-  }
-  finish();
-  if (!fromHistory) {
-    if (o.pushed) { ignoreNextHash = true; history.back(); }
-    else history.replaceState(null, '', '#/' + (cur ? cur.route : ''));
-  }
-  then && setTimeout(then, 350);
-}
-let ignoreNextHash = false;
-$('#cardX').onclick = () => closeCard(false);
-$('#scrim').onclick = () => closeCard(false);
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (open) closeCard(false); else if (document.body.classList.contains('cart-open')) toggleCart(false); else closePanel(); } });
-
-/* ───────── routing ───────── */
-addEventListener('popstate', () => route());
-function route() {
-  if (ignoreNextHash) { ignoreNextHash = false; return; }
+addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
   const r = parse();
-  if (r.card) {
-    if (!open) {
-      if (!cur) mount(parse('#/c/' + P[r.card].col));
-      openCard(r.card, null); open.pushed = false;
-    }
-    return;
-  }
-  if (open) closeCard(true);
-  if (!cur) { mount(r); return; }
-  if (cur.route !== r.route) go(r.route, { silent: true });
-}
-$$('a[href^="#/"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const h = a.getAttribute('href').slice(2); go(h); }));
+  if (r.focus) { if (!open || open.slug !== r.focus) focusOn(r.focus, null); return; }
+  if (r.maison) { if (!open || !open.maison) openMaison(false); return; }
+  if (open) closeFocus(true);
+  if (r.filter !== undefined) setFilter(r.filter); else if (filter) setFilter(null);
+  if (!r.filter && !!r.grid !== isGrid) setGrid(!!r.grid);
+});
+$('.brand').addEventListener('click', e => { e.preventDefault(); closeFocus('switch'); setFilter(null); setGrid(false); });
 
-/* collections panel */
-const panel = $('#collPanel'), collBtn = $('#collBtn');
-$('#collList').innerHTML = VH.collections.map(c => {
-  const p = VH.products.find(q => q.col === c.id && (c.id !== 'couverts' || q.slug === 'menagere-doree'));
-  return `<li><a href="#/c/${c.id}" data-c="${c.id}"><div class="ph"><img src="${(p.top || p.img).src}" alt=""></div><b>${c.name}</b><span>${c.universe}</span></a></li>`;
-}).join('');
-$$('#collList a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); go('c/' + a.dataset.c); }));
-function closePanel() { panel.classList.remove('open'); collBtn.setAttribute('aria-expanded', 'false'); collBtn.classList.remove('on'); }
-collBtn.onclick = () => { const o = !panel.classList.contains('open'); panel.classList.toggle('open', o); collBtn.setAttribute('aria-expanded', o); };
-document.addEventListener('pointerdown', e => { if (panel.classList.contains('open') && !panel.contains(e.target) && e.target !== collBtn) closePanel(); });
-
-/* ───────── cart ───────── */
+/* ───────── selection (cart) ───────── */
 let cart = [];
-try { cart = JSON.parse(localStorage.getItem('vh2cart') || '[]').filter(l => P[l.slug]); } catch (e) { cart = []; }
+try { const m = {}; for (const l of JSON.parse(localStorage.getItem('vh2cart') || '[]')) { const q = Math.floor(+l?.q); if (l && P[l.slug] && q > 0) m[l.slug] = Math.min(99, (m[l.slug] || 0) + q); } cart = Object.entries(m).map(([slug, q]) => ({ slug, q })); } catch (e) { cart = []; }
 let zone = 'tanger';
 const saveCart = () => { try { localStorage.setItem('vh2cart', JSON.stringify(cart)); } catch (e) { } };
 function addToCart(slug, q) { const l = cart.find(x => x.slug === slug); if (l) l.q += q; else cart.push({ slug, q }); saveCart(); renderCart(); toast(`${P[slug].name} · ajouté à votre sélection`); }
 function renderCart() {
   const n = cart.reduce((a, l) => a + l.q, 0); $('#bagCount').textContent = n;
-  const body = $('#cartBody'), foot = $('#cartFoot');
-  if (!cart.length) { body.innerHTML = '<p class="empty">Votre sélection est vide.</p>'; foot.innerHTML = ''; return; }
-  body.innerHTML = cart.map(l => { const p = P[l.slug]; return `<div class="line"><img src="${(p.top || p.img).src}" alt=""><div><b>${p.name}</b><small>${p.sub}</small><div class="q"><button data-s="${l.slug}" data-d="-1">−</button><span>${l.q}</span><button data-s="${l.slug}" data-d="1">+</button></div></div><span>${money(p.price * l.q)}</span></div>`; }).join('');
+  const cb = $('#cartBody'), foot = $('#cartFoot');
+  if (!cart.length) { cb.innerHTML = '<p class="empty">Votre sélection est vide.</p>'; foot.innerHTML = ''; return; }
+  cb.innerHTML = cart.map(l => { const p = P[l.slug]; return `<div class="line"><img src="${F[l.slug].src}" alt=""><div><b>${p.name}</b><small>${p.sub}</small><div class="q"><button data-s="${l.slug}" data-d="-1" aria-label="Retirer un">−</button><span>${l.q}</span><button data-s="${l.slug}" data-d="1" aria-label="Ajouter un">+</button></div></div><span>${money(p.price * l.q)}</span></div>`; }).join('');
   const sub = cart.reduce((a, l) => a + P[l.slug].price * l.q, 0), ship = zone === 'tanger' ? 20 : 35;
   foot.innerHTML = `<div class="seg"><button data-z="tanger" class="${zone === 'tanger' ? 'on' : ''}">Tanger · 20 MAD</button><button data-z="maroc" class="${zone === 'maroc' ? 'on' : ''}">Autres villes · 35 MAD</button></div>
     <div class="tot"><span>Sous-total</span><span>${money(sub)}</span></div><div class="tot"><span>Livraison</span><span>${money(ship)}</span></div>
-    <div class="tot big"><span>Total</span><span>${money(sub + ship)}</span></div><button class="btn solid" id="orderBtn">Commander · paiement à la livraison</button>`;
-  $$('[data-d]', body).forEach(b => b.onclick = () => { const l = cart.find(x => x.slug === b.dataset.s); l.q += +b.dataset.d; if (l.q <= 0) cart = cart.filter(x => x !== l); saveCart(); renderCart(); });
-  $$('[data-z]', foot).forEach(b => b.onclick = () => { zone = b.dataset.z; renderCart(); });
+    <div class="tot big"><span>Total</span><span>${money(sub + ship)}</span></div><button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison">commander</span><span class="ic" aria-hidden="true">→</span></button>`;
+  rollAll(foot);
+  $$('[data-d]', cb).forEach(b => b.onclick = () => { const l = cart.find(x => x.slug === b.dataset.s); l.q += +b.dataset.d; if (l.q <= 0) cart = cart.filter(x => x !== l); saveCart(); renderCart(); });
+  $$('.seg [data-z]', foot).forEach(b => b.onclick = () => { zone = b.dataset.z; renderCart(); });
   $('#orderBtn').onclick = () => toast('Démo : la commande serait envoyée au showroom Vogue Home.');
 }
-function toggleCart(o) { document.body.classList.toggle('cart-open', o); }
+function toggleCart(o) { body.classList.toggle('cart-open', o); $('#cart').inert = !o; if (o) { closeGroups(); setTimeout(() => $('#cartClose').focus(), 60); } else $('#bagBtn').focus({ preventScroll: true }); }
+$('#cart').inert = true;
 $('#bagBtn').onclick = () => toggleCart(true);
 $('#cartClose').onclick = () => toggleCart(false);
 $('#cartScrim').onclick = () => toggleCart(false);
 function flyToBag() {
-  const a = cardImg.getBoundingClientRect(), b = $('#bagBtn b').getBoundingClientRect();
-  const c = cardImg.cloneNode(); c.removeAttribute('id'); c.style.cssText = `position:fixed;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;z-index:99;pointer-events:none;transform:none`;
-  document.body.appendChild(c);
-  c.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(.06)`, opacity: .6 }], { duration: 850, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' }).onfinish = () => { c.remove(); const bb = $('#bagBtn'); bb.classList.remove('bump'); void bb.offsetWidth; bb.classList.add('bump'); };
+  const im = $('#fImg'); if (!im) return;
+  const a = im.getBoundingClientRect(), b = $('#bagBtn b').getBoundingClientRect();
+  const c = new Image(); c.src = im.src; c.style.cssText = `position:fixed;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;object-fit:contain;z-index:99;pointer-events:none`;
+  body.appendChild(c);
+  c.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(.06)`, opacity: .6 }], { duration: RM ? 1 : 850, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' })
+    .onfinish = () => { c.remove(); const bb = $('#bagBtn'); bb.classList.remove('bump'); void bb.offsetWidth; bb.classList.add('bump'); };
 }
 let toastT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
+renderCart();
 
-/* ───────── resize : rebuild the current universe when the width changes ───────── */
-let lastW = innerWidth, lastH = innerHeight, rT;
+/* ───────── resize ───────── */
+let lastW = innerWidth, rT;
 addEventListener('resize', () => {
   clearTimeout(rT);
   rT = setTimeout(() => {
-    const wChanged = Math.abs(innerWidth - lastW) > 40, hChanged = Math.abs(innerHeight - lastH) > innerHeight * .2;
-    if (!cur || !(wChanged || (hChanged && cur.view !== 'home'))) return;
-    lastW = innerWidth; lastH = innerHeight;
-    const keep = scrollY; mount({ route: cur.route, view: cur.view }); if (cur.view === 'boutique' || cur.view === 'maison') scrollTo(0, keep);
-  }, 250);
+    if (isGrid) { vis.forEach(gridSize); return; }
+    const fx = camX / WW, fy = camY / HH, wC = Math.abs(innerWidth - lastW) > 40; lastW = innerWidth;
+    layout(); if (wC) { camX = fx * WW; camY = fy * HH; } zTarget = zoom = clamp(zoom, zMin, ZMAX()); dirty = true;
+  }, 180);
 });
 
-renderCart();
-route();
-// warm the cache for every universe once the first one is up
-setTimeout(() => { Object.values(VH.scenes).forEach(s => load(s.src)); VH.products.forEach(p => load(p.img.src)); }, 2500);
+/* ───────── the ground: ivory linen, if the tile is there ───────── */
+const tile = new Image(); tile.onload = () => { stage.style.backgroundImage = `url(${tile.src})`; }; tile.src = 'img/s/linen-ivory.webp';
+
+/* ───────── first paint, the cloth rolls up once ───────── */
+const r0 = parse();
+if (r0.filter) setFilter(r0.filter, { animate: false });
+layout(); fitZoom(); render();
+if (r0.grid || (RM && !r0.filter && !r0.focus)) setGrid(true, { animate: false });
+updateViewBtn();
+const reveal = () => {
+  body.classList.remove('booting');
+  if (RM) return;
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  vis.forEach(e => { if (e._off) return; const d = Math.hypot(e._sx - cx, e._sy - cy);
+    e.firstChild.animate([{ opacity: 0, transform: 'scale(1.18)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 900, delay: 80 + d * .5, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' }); });
+};
+let seen = false; try { seen = !!sessionStorage.getItem('vhIntro'); } catch (e) { }
+if (!seen && !RM && !r0.focus && !r0.maison) {
+  try { sessionStorage.setItem('vhIntro', '1'); } catch (e) { }
+  const cur = $('#curtain'), cloth = $('.c-cloth', cur), rl = $('.c-roll', cur), H = innerHeight + 40;
+  cur.classList.add('on', 'titled'); cloth.style.height = H + 'px'; rl.style.top = H + 'px';
+  let started = false;
+  const lift = () => {
+    if (started) return; started = true;
+    const t0 = performance.now(), dur = 1100;
+    const f = now => {
+      const t = clamp((now - t0) / dur, 0, 1), e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, h = (1 - e) * H;
+      cloth.style.height = h + 'px'; rl.style.top = h + 'px'; rl.style.backgroundPosition = `0 ${h * 1.7}px`; rl.style.height = (58 - 22 * (h / H)) + 'px';
+      if (t > .15) cur.classList.remove('titled');
+      if (t < 1) requestAnimationFrame(f); else cur.classList.remove('on');
+    };
+    requestAnimationFrame(f); setTimeout(reveal, 380);
+  };
+  cur.addEventListener('pointerdown', lift, { once: true });
+  Promise.race([Promise.all(pieces.slice(0, 14).map(e => e.firstChild.decode().catch(() => { }))), new Promise(r => setTimeout(r, 1800))]).then(() => setTimeout(lift, 900));
+} else reveal();
+if (r0.focus) focusOn(r0.focus, null);
+else if (r0.maison) openMaison(false);
+else syncHash();
 })();
