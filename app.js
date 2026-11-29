@@ -242,7 +242,7 @@ function Home(root, ctx) {
   const order = els.map((e, i) => ({ e, y: e._d.y, i })).sort((a, b) => a.y - b.y);
   let next = 0, cardNext = 0;
   const heads = [head];
-  const ready = Promise.all(['img/s/marble-tile.webp', 'img/s/linen-tile.webp'].map(load)).then(() => timeout(Promise.all(els.slice(0, 20).map(e => load(e._d.img.src))), 1500));
+  const ready = Promise.all(['img/s/marble-tile.webp', 'img/s/linen-tile.webp?v=2'].map(load)).then(() => timeout(Promise.all(els.slice(0, 20).map(e => load(e._d.img.src))), 1500));
   ready.then(() => { introT0 = performance.now(); });
   ctx.loop(() => {
     const vh = innerHeight;
@@ -580,7 +580,7 @@ function About(root) {
   });
   s.appendChild(strip);
   root.appendChild(s);
-  return { tone: 'light', ready: load('img/s/linen-tile.webp') };
+  return { tone: 'light', ready: load('img/s/linen-tile.webp?v=2') };
 }
 
 /* ═════════════════ the product card (Palmer-style half panel) ═════════════════ */
