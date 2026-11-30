@@ -1,414 +1,431 @@
-/* Vogue Home v3 · « L’art de recevoir »
-   One field: every piece of the shop at its real size, on an ivory cloth. Drag, throw, zoom.
-   Click a piece and its collection opens beside it. The same pieces fold into a grid (Flip).
-   Routes:  #/  ·  #/boutique (grid)  ·  #/c/<collection> (filter)  ·  #/p/<piece>  ·  #/maison */
+/* Vogue Home v5 · « L’art de recevoir »
+   The interaction model, geometry and timing follow the measurements in docs/research/palmer/components
+   (palmer-dinnerware.com, studied 30 Nov 2026). Pieces, names, copy, fonts and colours are Vogue Home's own.
+   Routes: #/  ·  #/boutique (grid)  ·  #/c/<collection>  ·  #/p/<piece>  ·  #/maison */
 (async () => {
 'use strict';
+gsap.registerPlugin(Flip, Draggable, InertiaPlugin);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, t) => a + (b - a) * t;
-const mod = (a, n) => ((a % n) + n) % n;
 const money = n => n.toLocaleString('fr-FR').replace(/\s/g, ' ') + ' MAD';
 const P = Object.fromEntries(VH.products.map(p => [p.slug, p]));
 const C = Object.fromEntries(VH.collections.map(c => [c.id, c]));
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const body = document.body, stage = $('#stage'), field = $('#field'), grid = $('#grid'), label = $('#label');
-const hasFlip = typeof Flip !== 'undefined' && typeof gsap !== 'undefined';
-if (hasFlip) gsap.registerPlugin(Flip);
+const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const phone = () => innerWidth <= 760;
+const body = document.body, shift = $('#shift'), xp = $('#xp'), sec = $('#sec');
+const UI = [$('#viewBtn'), $('#bar'), $('#zoom')];
+const D = RM ? 0.001 : 1;                                    // duration multiplier
+const expoIO = gsap.parseEase('expo.inOut');
+const expoShift = t => expoIO(Math.min(1, Math.max(0, (t * 1.1) - .1) / 1)); // Palmer's focus ease, shifted .1
 history.scrollRestoration = 'manual';
+let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
 try { F = await (await fetch('img/f/index.json')).json(); }
-catch (e) { F = Object.fromEntries(VH.products.map(p => [p.slug, { src: (p.top || p.img).src, w: (p.top || p.img).w, h: (p.top || p.img).h, pad: 0, cm: p.cmTop || p.cm }])); }
+catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.img; return [p.slug, { src: i.src, w: i.w, h: i.h, pad: 0, cm: p.cmTop || p.cm }]; })); }
 
-/* ───────── split buttons: the label is doubled and rolls up, letter by letter ───────── */
-function roll(t) {
-  const txt = t.dataset.label || t.textContent.trim();
-  const ch = [...txt].map((c, i) => { const g = c === ' ' ? '&nbsp;' : c; return `<span class="ch" style="--i:${i}"><span>${g}</span><span>${g}</span></span>`; }).join('');
-  t.innerHTML = `<span class="sr">${txt}</span><span aria-hidden="true">${ch}</span>`;
+/* real size: share of a square box taken by the object's longest side (a 17 cm bowl ≈ 43 %, like Palmer) */
+const frac = cm => cm <= 30 ? clamp(cm * .0255, .2, .765) : Math.min(.95, .765 + (cm - 30) * .004);
+function place(img, slug, fixed = 0) {     // size a padded field image inside its square box, in % (fixed: same share for every piece)
+  const f = F[slug], k = (fixed || frac(f.cm)) * (1 + 2 * (f.pad || 0)), m = Math.max(f.w, f.h);
+  img.style.width = (k * f.w / m * 100) + '%'; img.style.height = (k * f.h / m * 100) + '%';
 }
-const rollAll = (r = document) => $$('.sb .t', r).forEach(roll);
+const objRect = (img, slug) => { const r = img.getBoundingClientRect(), s = 1 + 2 * (F[slug]?.pad || 0); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, m: Math.max(r.width, r.height) / s }; };
+
+/* rolling labels: each letter doubled, rolls up on hover */
+function roll(t, txt) {
+  txt = txt ?? t.dataset.label ?? t.textContent.trim(); t.dataset.label = txt;
+  t.innerHTML = `<span class="sr">${txt}</span><span aria-hidden="true" style="display:inline-flex">${[...txt].map((c, i) => { const g = c === ' ' ? '&nbsp;' : c; return `<span class="ch" style="--i:${i}"><span>${g}</span><span>${g}</span></span>`; }).join('')}</span>`;
+}
+const rollAll = (r = document) => $$('.t[data-label]', r).forEach(t => roll(t));
 rollAll();
 
 /* ───────── the pieces ───────── */
-const ORDER = (() => {   // deal the collections like cards, so every column mixes them
-  const cols = VH.collections.map(c => VH.products.filter(p => p.col === c.id).map(p => p.slug));
-  const out = [], max = Math.max(...cols.map(l => l.length));
+const ORDER = (() => {   // deal the collections like cards so every row mixes them
+  const cols = VH.collections.map(c => VH.products.filter(p => p.col === c.id).map(p => p.slug)), out = [], max = Math.max(...cols.map(l => l.length));
   for (let i = 0; i < max; i++) for (let j = 0; j < cols.length; j++) { const l = cols[(j + i) % cols.length]; if (i < l.length) out.push(l[i]); }
   return out;
 })();
-const pieces = ORDER.map(slug => {
-  const p = P[slug], f = F[slug];
-  const a = document.createElement('a');
-  a.className = 'pc'; a.href = '#/p/' + slug; a.dataset.slug = slug; a.setAttribute('role', 'listitem');
-  a.setAttribute('aria-label', `${p.name}, ${money(p.price)}`);
-  const im = new Image(); im.alt = ''; im.decoding = 'async'; im.draggable = false; im.src = f.src; a.appendChild(im);
-  a._p = p; a._f = f; a._cm = p.col === 'chariots' ? Math.min(f.cm, 46) : f.cm;   // a chariot at full scale would swallow the field
-  field.appendChild(a);
+const items = ORDER.map(slug => {
+  const p = P[slug], a = document.createElement('a');
+  a.className = 'it'; a.href = '#/p/' + slug; a.dataset.slug = slug; a.setAttribute('role', 'listitem');
+  a.setAttribute('aria-label', `${p.name}, ${money(p.price)}`); a.draggable = false;
+  const im = new Image(); im.alt = ''; im.decoding = 'async'; im.draggable = false; im.src = F[slug].src; place(im, slug); a.appendChild(im);
+  a._p = p; a._img = im; a._shown = false;
   return a;
 });
-const bySlug = Object.fromEntries(pieces.map(e => [e.dataset.slug, e]));
+const bySlug = Object.fromEntries(items.map(e => [e.dataset.slug, e]));
+const live = () => items.filter(e => !e.classList.contains('out'));
+function columns() {
+  const v = live(), n = v.length;
+  const nc = phone() ? (n >= 18 ? 5 : clamp(Math.round(Math.sqrt(n * .7)), 2, 4)) : (n >= 18 ? 8 : clamp(Math.round(Math.sqrt(n * 1.6)), 2, 6));
+  const cols = [...Array(nc)].map(() => { const d = document.createElement('div'); d.className = 'col'; return d; });
+  v.forEach((e, i) => cols[i % nc].appendChild(e));
+  sec.replaceChildren(...cols);
+  items.filter(e => e.classList.contains('out')).forEach(e => cols[0].appendChild(e));   // kept in the DOM, hidden
+}
+columns();
 
-/* size a piece so that its object (not the shadow margin) spans `objMax` px */
-function sizeTo(e, objMax) {
-  const f = e._f, pad = f.pad || 0, src = Math.max(f.w, f.h) / (1 + 2 * pad), s = objMax / src;
-  e._w = f.w * s; e._h = f.h * s; e._ow = e._w - 2 * pad * objMax; e._oh = e._h - 2 * pad * objMax;
-  e.style.width = e._w + 'px'; e.style.height = e._h + 'px'; e.style.aspectRatio = '';
+/* ───────── pop-in: pieces appear as they enter the view (back.out) ───────── */
+function pop(list, { amount = 0, delay = 0, dur = .5 } = {}) {
+  const imgs = list.map(e => { e._shown = true; return e._img; });
+  if (!imgs.length) return;
+  gsap.to(imgs, { scale: 1, duration: dur * D, ease: 'back.out(1.7)', delay: delay * D, stagger: RM ? 0 : { amount, from: 'random' }, overwrite: 'auto' });
 }
+const io = new IntersectionObserver(es => {
+  if (booting) return;
+  const fresh = es.filter(x => x.isIntersecting && !x.target._shown).map(x => x.target);
+  if (fresh.length) pop(fresh, { amount: Math.min(.5, fresh.length * .04) });
+}, { rootMargin: '60px' });
+items.forEach(e => io.observe(e));
 
-/* ───────── field layout: staggered columns, balanced, wrapping ───────── */
-const ZMAX = () => wrap ? 1.8 : 2.6;
-let K = 8, WW = 1, HH = 1, wrap = true, vis = pieces.slice(), maxHalf = 200;
-let camX = 0, camY = 0, zoom = 1, zTarget = 1, zMin = .5, vx = 0, vy = 0, dirty = true, flipping = false;
-let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-function layout() {
-  const vw = innerWidth, ph = vw <= 760, n = vis.length;
-  K = ph ? 4.4 : clamp(vw / 165, 6.2, 9.2);
-  wrap = n >= 18;
-  const big = Math.max(...vis.map(e => e._cm));
-  const colW = (wrap ? (ph ? 46 : 46) : Math.min(52, big * 1.15 + 10)) * K, gap = (ph ? 7 : 7) * K;
-  let cols = ph ? 5 : 8;
-  if (!wrap) cols = clamp(Math.round(Math.sqrt(n * (ph ? .9 : 1.8))), 2, cols);
-  const colH = Array(cols).fill(0), items = [...Array(cols)].map(() => []);
-  seed = 11; maxHalf = 0;
-  for (const e of vis) {
-    sizeTo(e, e._cm * K);
-    maxHalf = Math.max(maxHalf, e._w / 2, e._h / 2);
-    let c = 0; for (let i = 1; i < cols; i++) if (colH[i] < colH[c] - 1) c = i;
-    items[c].push(e); colH[c] += e._oh + gap;
-  }
-  HH = Math.max(...colH); WW = cols * colW;
-  items.forEach((list, c) => {
-    const extra = wrap ? (HH - colH[c]) / Math.max(1, list.length) : 0;
-    let y = wrap ? (c % 2) * (HH / Math.max(1, list.length)) * .5 : (HH - colH[c]) / 2 + (c % 2) * gap * .8;
-    for (const e of list) {
-      const slot = e._oh + gap + extra;
-      e._wx = (c + .5) * colW + (rnd() - .5) * Math.max(0, colW - e._ow - gap * .5);   // stays inside its column
-      e._wy = y + slot / 2;
-      y += slot;
-    }
-  });
-  if (!wrap) HH += gap;
-  zMin = wrap ? Math.max(vw / (WW - 2 * maxHalf), innerHeight / (HH - 2 * maxHalf)) * 1.02 : .35;
-  dirty = true;
+/* ───────── drag (bounded, inertia, eased) · wheel · zoom ───────── */
+const ZOOM = [{ s: .3, d: 335 }, { s: .5, d: 200 }, { s: 1, d: 100 }];
+let level = 2, zooming = false;
+xp.style.translate = 'none'; gsap.set(xp, { xPercent: -50, yPercent: -50, x: 0, y: 0, scale: 1 });   // GSAP owns the centring so zoom can resize the wrapper
+function dims(d) { xp.style.width = `calc(${d}vw + 2px)`; xp.style.height = `calc(${d}vh + 2px)`; }
+function bounds() {
+  const W = xp.offsetWidth, H = xp.offsetHeight, sw = sec.offsetWidth, sh = sec.offsetHeight, v = innerWidth / 10;
+  let minX = W - sw + 50, maxX = -v, minY = H - sh - v, maxY = HOVER ? -v : 0;
+  if (minX > maxX) minX = maxX = (W - sw) / 2;
+  if (minY > maxY) minY = maxY = (H - sh) / 2;
+  return { minX, maxX, minY, maxY };
 }
-function fitZoom() {
-  const vw = innerWidth, vh = innerHeight;
-  if (wrap) zTarget = zoom = clamp(1, zMin, ZMAX());
-  else { const z = Math.min((vw - (vw <= 760 ? 48 : 200)) / WW, (vh - 220) / HH, ZMAX()); zTarget = zoom = Math.max(.35, z); }
-  camX = WW / 2; camY = HH / 2;
+const centre = () => ({ x: (xp.offsetWidth - sec.offsetWidth) / 2, y: (xp.offsetHeight - sec.offsetHeight) / 2 - (phone() ? 0 : 50) });
+let B = bounds(), dragEndAt = 0;
+const drag = Draggable.create(sec, {
+  type: 'x,y', inertia: true, allowEventDefault: true, dragClickables: true, minimumMovement: 6,
+  throwResistance: HOVER ? 8000 : 1000, edgeResistance: .9, bounds: B,
+  onPress() { hideCursor(); },
+  onDragStart() { xp.classList.add('dragging'); $('#hint').classList.add('gone'); },
+  onDragEnd() { xp.classList.remove('dragging'); dragEndAt = performance.now(); },
+})[0];
+function setBounds() { B = bounds(); drag.applyBounds(B); }
+function moveTo(x, y, dur = 0) {
+  x = clamp(x, B.minX, B.maxX); y = clamp(y, B.minY, B.maxY);
+  if (dur && !RM) { sec.classList.remove('ease'); gsap.to(sec, { x, y, duration: dur, ease: 'expo.inOut', onUpdate: () => drag.update(), onComplete: () => { drag.update(); sec.classList.add('ease'); } }); }
+  else { gsap.set(sec, { x, y }); drag.update(); }
 }
-function render() {
-  const vw = innerWidth, vh = innerHeight, cx = vw / 2, cy = vh / 2;
-  for (const e of vis) {
-    let dx = e._wx - camX, dy = e._wy - camY;
-    if (wrap) { dx = mod(dx + WW / 2, WW) - WW / 2; dy = mod(dy + HH / 2, HH) - HH / 2; }
-    const sx = cx + dx * zoom, sy = cy + dy * zoom, hw = e._w * zoom / 2, hh = e._h * zoom / 2;
-    e._sx = sx; e._sy = sy;
-    const off = sx + hw < -40 || sx - hw > vw + 40 || sy + hh < -40 || sy - hh > vh + 40;
-    if (!off) e.style.transform = `translate3d(${sx - hw}px,${sy - hh}px,0) scale(${zoom})`;
-    else if (!e._off) e.style.transform = 'translate3d(-9999px,-9999px,0)';
-    e._off = off;
-  }
-  stage.style.backgroundPosition = `${cx - camX * zoom}px ${cy - camY * zoom}px`;
-  stage.style.backgroundSize = 700 * zoom + 'px auto';
-  if (labelOn) placeLabel(labelOn);
-}
-
-/* the object itself, not its baked shadow margin, takes the pointer; the smallest wins */
-function hitTest(x, y) {
-  let best = null, area = Infinity;
-  for (const e of vis) {
-    if (e._off) continue;
-    const hw = e._ow * zoom / 2, hh = e._oh * zoom / 2;
-    if (Math.abs(x - e._sx) <= hw && Math.abs(y - e._sy) <= hh && hw * hh < area) { best = e; area = hw * hh; }
-  }
-  return best;
-}
-
-/* ───────── drag, throw, wheel, pinch, keys ───────── */
-let drag = null, suppressClick = false, labelOn = null;
-const pts = new Map();
-const isField = () => !body.classList.contains('gridview') && !flipping;
-stage.addEventListener('pointerdown', e => {
-  suppressClick = false; stage.style.cursor = '';
-  if (!isField() || e.button > 0) return;
-  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pts.size === 2) { const [a, b] = [...pts.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), z: zTarget, moved: 99 }; return; }
-  drag = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, cx: camX, cy: camY, moved: 0, t: performance.now() };
-  vx = vy = 0; stage.setPointerCapture(e.pointerId); hideLabel();
-});
-stage.addEventListener('pointermove', e => {
-  if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (!drag) { hover(e); return; }
-  if (drag.pinch) { if (pts.size === 2) { const [a, b] = [...pts.values()]; zTarget = clamp(drag.z * Math.hypot(a.x - b.x, a.y - b.y) / drag.pinch, zMin, ZMAX()); } return; }
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
-  if (drag.moved > 4) stage.classList.add('dragging');
-  if (drag.moved > 6 && open && innerWidth > 760) closeFocus();
-  camX = drag.cx - dx / zoom; camY = drag.cy - dy / zoom;
-  const now = performance.now(), dt = Math.max(1, now - drag.t) / 16.67;
-  vx = lerp(vx, -(e.clientX - drag.lx) / zoom / dt, .6); vy = lerp(vy, -(e.clientY - drag.ly) / zoom / dt, .6);
-  drag.lx = e.clientX; drag.ly = e.clientY; drag.t = now; dirty = true;
-  if (drag.moved > 20) $('#zoom').classList.add('used');
-});
-const up = e => {
-  pts.delete(e.pointerId);
-  if (!drag) return;
-  stage.classList.remove('dragging');
-  if (drag.pinch) { if (pts.size === 1) { const [q] = [...pts.values()]; drag = { x: q.x, y: q.y, lx: q.x, ly: q.y, cx: camX, cy: camY, moved: 99, t: performance.now() }; } else if (!pts.size) drag = null; return; }
-  if (performance.now() - drag.t > 90) vx = vy = 0;      // held still before letting go: no throw
-  if (drag.moved > 6) suppressClick = true;
-  else if (e.type === 'pointerup') {
-    vx = vy = 0;
-    const pc = hitTest(e.clientX, e.clientY);
-    if (pc) { suppressClick = true; focusOn(pc.dataset.slug, pc); }
-  }
-  drag = null;
-};
-stage.addEventListener('click', e => { if (suppressClick && !e.target.closest('.gc')) { suppressClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
-stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-stage.addEventListener('wheel', e => {
-  if (!isField()) { if (flipping && e.ctrlKey) e.preventDefault(); return; }
-  e.preventDefault(); hideLabel();
+/* wheel and trackpad pan: the target moves, the section's own transition (.6s drag-easing) carries it */
+let pinchAcc = 0;
+xp.addEventListener('wheel', e => {
+  if (open || zooming || booting || isGrid) return;
+  e.preventDefault(); hideCursor(); $('#hint').classList.add('gone');
   const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
-  if (e.ctrlKey) { zTarget = clamp(zTarget * Math.exp(-e.deltaY * k * .01), zMin, ZMAX()); return; }
-  camX += clamp(e.deltaX * k, -160, 160) / zoom; camY += clamp(e.deltaY * k, -160, 160) / zoom; dirty = true;
-  $('#zoom').classList.add('used');
+  if (e.ctrlKey) { pinchAcc += e.deltaY * k; if (Math.abs(pinchAcc) > 40) { zoomStep(pinchAcc < 0 ? 1 : -1); pinchAcc = 0; } return; }
+  if (drag.isThrowing) drag.endDrag?.(e);
+  gsap.killTweensOf(sec);
+  moveTo(gsap.getProperty(sec, 'x') - e.deltaX * k * .8, gsap.getProperty(sec, 'y') - e.deltaY * k * .8);
 }, { passive: false });
+function zoomStep(dir) {
+  const to = clamp(level + dir, 0, 2); if (to === level || zooming || open || booting) return;
+  zooming = true; drag.disable(); sec.classList.remove('ease'); hideCursor(); $('#hint').classList.add('gone');
+  const W = xp.offsetWidth, H = xp.offsetHeight; level = to; dims(ZOOM[level].d);
+  gsap.set(sec, { x: drag.x + (xp.offsetWidth - W) / 2, y: drag.y + (xp.offsetHeight - H) / 2 }); drag.update();   // the point under the centre stays put
+  zoomButtons();
+  gsap.to(xp, { scale: ZOOM[level].s, duration: 1.5 * D, ease: 'expo.inOut', onComplete: () => {
+    setBounds(); moveTo(drag.x, drag.y, .6); zooming = false; drag.enable(); pop(visible().filter(e => !e._shown));
+  } });
+}
+function zoomButtons() { $('#zIn').classList.toggle('off', level === 2); $('#zOut').classList.toggle('off', level === 0); $('#zIn').disabled = level === 2; $('#zOut').disabled = level === 0; }
+$('#zIn').onclick = () => zoomStep(1); $('#zOut').onclick = () => zoomStep(-1);
+const visible = () => live().filter(e => { const r = e.getBoundingClientRect(); return r.right > -50 && r.left < innerWidth + 50 && r.bottom > -50 && r.top < innerHeight + 50; });
+
+/* keyboard: arrows pan, a focused piece comes into view */
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (body.classList.contains('cart-open')) toggleCart(false); else if (body.classList.contains('focus')) closeFocus(); else closeGroups(); return; }
-  if (!isField() || body.classList.contains('focus') || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
-  const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (m) { e.preventDefault(); vx += m[0] * 9 / zoom; vy += m[1] * 9 / zoom; }
+  if (e.key === 'Escape') { if (body.classList.contains('cart-open')) toggleCart(false); else if (open) closeFocus(); else closeGroups(); return; }
+  if (open && !open.maison && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); goSlide(carIdx + (e.key === 'ArrowDown' ? 1 : -1)); return; }
+  if (isGrid || open || booting || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  const m = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (m) { e.preventDefault(); moveTo(drag.x + m[0] * 200, drag.y + m[1] * 200); }
 });
-$$('#zoom [data-z]').forEach(b => b.onclick = () => { zTarget = clamp(zTarget * (b.dataset.z > 0 ? 1.3 : 1 / 1.3), zMin, ZMAX()); $('#zoom').classList.add('used'); });
-// a keyboard focus on a piece brings it to the centre of the field
-field.addEventListener('focusin', e => { const pc = e.target.closest('.pc'); if (pc && isField() && pc._off !== undefined && (pc._sx < 80 || pc._sx > innerWidth - 80 || pc._sy < 80 || pc._sy > innerHeight - 80)) { camX += (pc._sx - innerWidth / 2) / zoom; camY += (pc._sy - innerHeight / 2) / zoom; dirty = true; } });
-
-function bound() {   // a small set does not wrap: keep it in view, with a soft edge
-  if (wrap) return;
-  const sx = Math.max(0, (WW * zoom - innerWidth) / 2 + 40) / zoom, sy = Math.max(0, (HH * zoom - innerHeight) / 2 + 60) / zoom;
-  const tx = clamp(camX, WW / 2 - sx, WW / 2 + sx), ty = clamp(camY, HH / 2 - sy, HH / 2 + sy);
-  if (!drag) { camX = lerp(camX, tx, .12); camY = lerp(camY, ty, .12); if (Math.abs(camX - tx) > .5 || Math.abs(camY - ty) > .5) dirty = true; }
+function bringIntoView(it) {
+  const r = it.getBoundingClientRect(), s = ZOOM[level].s;
+  if (r.left < 40 || r.right > innerWidth - 40 || r.top < 90 || r.bottom > innerHeight - 90)
+    moveTo(drag.x - (r.left + r.width / 2 - innerWidth / 2) / s, drag.y - (r.top + r.height / 2 - innerHeight / 2) / s);
 }
-let last = performance.now();
-(function loop(now) {
-  const dt = Math.min(3, (now - last) / 16.67); last = now;
-  if (!drag && (Math.abs(vx) > .01 || Math.abs(vy) > .01)) { camX += vx * dt; camY += vy * dt; const fr = Math.pow(.935, dt); vx *= fr; vy *= fr; dirty = true; }
-  if (Math.abs(zTarget - zoom) > .0005) { zoom = lerp(zoom, zTarget, RM ? 1 : .16); dirty = true; }
-  bound();
-  if (dirty && !flipping && !body.classList.contains('gridview')) { render(); dirty = false; }
-  requestAnimationFrame(loop);
-})(last);
+sec.addEventListener('focusin', e => { const it = e.target.closest('.it'); if (!it || booting || open) return; if (!it._shown) pop([it]); bringIntoView(it); });
 
-/* ───────── hover label: + Name · price, pinned to the piece ───────── */
-function hover(e) {
-  if (e.pointerType !== 'mouse' || body.classList.contains('focus') || !isField()) return;
-  const pc = hitTest(e.clientX, e.clientY);
-  stage.style.cursor = pc ? 'pointer' : '';
-  if (pc === labelOn) return;
-  if (!pc) { hideLabel(); return; }
-  labelOn = pc; $('b', label).textContent = pc._p.name; $('em', label).textContent = money(pc._p.price);
-  placeLabel(pc); label.classList.add('on');
-}
-function placeLabel(pc) {
-  const x = pc._sx - pc._ow * zoom * .34, y = pc._sy + pc._oh * zoom * .28;
-  label.style.left = Math.round(x) + 'px'; label.style.top = Math.round(y) + 'px';
-}
-function hideLabel() { labelOn = null; label.classList.remove('on'); }
-stage.addEventListener('pointerleave', hideLabel);
+/* ───────── cursor label + proximity swell (desktop pointers only) ───────── */
+const cur = $('#cursor'), curT = $('span', cur);
+const cx = gsap.quickTo(cur, 'x', { duration: .5, ease: 'power3' }), cy = gsap.quickTo(cur, 'y', { duration: .5, ease: 'power3' });
+let curOn = null, lastSwell = 0;
+function hideCursor() { cur.classList.remove('on'); curOn = null; }
+function showCursor(txt) { if (curT.textContent !== txt) curT.textContent = txt; cur.classList.add('on'); }
+if (HOVER) addEventListener('mousemove', e => {
+  cx(e.clientX); cy(e.clientY);
+  if (open || booting || zooming || drag.isPressed || body.classList.contains('cart-open')) { if (curOn) hideCursor(); return; }
+  const t = isGrid ? e.target.closest?.('.card') : e.target.closest?.('.it');
+  if (t) { curOn = t; showCursor(isGrid ? C[t.dataset.col].name : t._p.name); } else if (curOn) hideCursor();
+  const now = performance.now();
+  if (!isGrid && now - lastSwell > 100) {                    // throttled to 100 ms, 350 px reach, up to +15 %
+    lastSwell = now;
+    for (const it of live()) {
+      const r = it.getBoundingClientRect(); if (r.right < -350 || r.left > innerWidth + 350 || r.bottom < -350 || r.top > innerHeight + 350) continue;
+      const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      const s = d < 350 ? 1 + (1 - d / 350) * .15 : 1;
+      if (Math.abs((it._s || 1) - s) < .004) continue; it._s = s;
+      gsap.to(it, { scale: s, duration: d < 350 ? .6 : 1, ease: 'power3', overwrite: 'auto' });
+    }
+  }
+});
+document.addEventListener('mouseleave', hideCursor);
+const unswell = () => { items.forEach(e => e._s = 1); gsap.to(items, { scale: 1, duration: .4, overwrite: 'auto' }); };
 
-/* clicks: a link is a link for keyboards and new tabs, the field handles the pointer */
+/* clicks on pieces: a drag never opens anything; keyboard Enter and plain clicks do */
 document.addEventListener('click', e => {
-  const pc = e.target.closest('.pc');
-  const box = e.target.closest('.gc .box');
-  if (!pc && !box) return;
-  if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // let a new tab open
+  const it = e.target.closest('.it'); if (!it) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
   e.preventDefault();
-  if (suppressClick) { suppressClick = false; return; }
-  const slug = (pc || box).dataset.slug || box.closest('.gc').dataset.slug;
-  focusOn(slug, bySlug[slug]);
+  if (performance.now() - dragEndAt < 250 || booting || zooming || body.classList.contains('focus')) return;
+  focusOn(it.dataset.slug);
 });
 
-/* ───────── grid view (the same pieces, folded with Flip) ───────── */
-const cards = {};
-grid.innerHTML = pieces.map(e => { const p = e._p; return `<div class="gc" role="listitem" data-slug="${p.slug}"><div class="box" data-slug="${p.slug}"><div class="slot"></div><span class="go sb dark small" aria-hidden="true"><span class="t" data-label="voir">voir</span><span class="ic">→</span></span></div><div class="meta"><b>${p.name}</b><span>${money(p.price)}</span></div></div>`; }).join('');
-rollAll(grid);
-$$('.gc', grid).forEach(g => cards[g.dataset.slug] = g);
-let isGrid = false;
-function gridSize(e) {
-  const box = $('.box', cards[e.dataset.slug]), w = box.clientWidth || 300;
-  sizeTo(e, w * .74 * clamp(Math.sqrt(e._cm / 45), .42, 1));
-  // in the card the size is a share of the card, so the grid can reflow (panel open, resize) without a re-measure
-  e.style.width = (e._w / w * 100) + '%'; e.style.height = 'auto'; e.style.aspectRatio = e._f.w + ' / ' + e._f.h;
+/* ───────── focus: the collection opens at the left, the field steps aside 60 % ───────── */
+const focusEl = $('#focus'), fIn = $('#fIn'), car = $('#car'), marq = $('#marq'), ctx = $('#ctx'), ctas = $('#fCtas'), fClose = $('#fClose'), fTitle = $('#fTitle');
+let carDrag = null, carIdx = 0, focusTl = null;
+const slideH = () => car.firstElementChild ? car.firstElementChild.offsetHeight : innerWidth * .4;
+function splitTitle(txt) {
+  fTitle.innerHTML = txt.split(' ').map(w => `<span class="w">${[...w].map(c => `<span class="c">${c}</span>`).join('')}</span>`).join(' ');
+  fTitle.setAttribute('aria-label', txt);
+  return $$('.c', fTitle);
 }
-function setGrid(on, { animate = true } = {}) {
+const cmTxt = n => String(n).replace('.', ',') + ' cm';
+function setCtx(p) { ctx.innerHTML = `<b>${p.name}</b><em>·</em>${p.cmTop ? '⌀ ' + cmTxt(p.cmTop) : cmTxt(p.cm)}<em>·</em>${money(p.price)}`; }
+function goSlide(i, { anim = true } = {}) {
+  if (!open || open.maison) return;
+  const mates = open.mates; carIdx = clamp(i, 0, mates.length - 1);
+  const p = P[mates[carIdx]]; open.slug = p.slug; setCtx(p);
+  $$('button', marq).forEach((b, j) => b.setAttribute('aria-current', j === carIdx));
+  const y = -carIdx * slideH();
+  if (anim && !RM) gsap.to(car, { y, duration: .9, ease: 'power3.out', overwrite: true, onUpdate: () => carDrag?.update() }); else { gsap.set(car, { y }); carDrag?.update(); }
+  const room = marq.clientHeight, step = 96;
+  if (room) gsap.to(marq.children, { y: -Math.max(0, (carIdx + 1) * step - room), duration: .6 * D, ease: 'power3.out' });
+  if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
+}
+function buildCarousel(p) {
+  const mates = [p.slug, ...VH.products.filter(q => q.col === p.col && q.slug !== p.slug).map(q => q.slug)];
+  car.innerHTML = mates.map(s => `<div class="slide" data-s="${s}"><img alt="${P[s].name}" src="${F[s].src}" draggable="false"></div>`).join('');
+  $$('.slide img', car).forEach((im, i) => place(im, mates[i]));
+  marq.innerHTML = mates.map((s, i) => `<button data-i="${i}" aria-label="${P[s].name}"><img src="${F[s].src}" alt=""></button>`).join('');
+  $$('button', marq).forEach(b => b.onclick = () => goSlide(+b.dataset.i));
+  return mates;
+}
+function ctaHTML(maison) {
+  return maison
+    ? `<a class="sb dark cta" href="https://wa.me/212661507462" target="_blank" rel="noopener"><span class="t" data-label="nous écrire"></span><span class="ic" aria-hidden="true">→</span></a>`
+    : `<button class="sb light cta" id="colBtn"><span class="t" data-label="toute la collection"></span><span class="ic" aria-hidden="true">→</span></button><button class="sb dark cta" id="addBtn"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button>`;
+}
+function openPanel({ title, slug = null, maison = false, push = true }) {
+  const wasPushed = open?.pushed;
+  if (open) closeFocus('swap');
+  closeGroups(); hideCursor(); unswell(); drag.disable(); gsap.killTweensOf(sec);
+  const p = slug && P[slug];
+  open = { slug, maison, mates: [], pushed: !!wasPushed, src: p ? bySlug[slug] : null };
+  const hash = maison ? '#/maison' : '#/p/' + slug;
+  if (push && !wasPushed && location.hash !== hash) { history.pushState({ f: 1 }, '', hash); open.pushed = true; }
+  else history.replaceState(history.state, '', hash);
+  $('#maison').hidden = !maison; car.hidden = maison; marq.hidden = maison; ctx.hidden = maison;
+  if (maison) renderMaison(); else open.mates = buildCarousel(p);
+  ctas.innerHTML = ctaHTML(maison); rollAll(ctas);
+  if (!maison) {
+    $('#addBtn').onclick = () => { addToCart(open.slug, 1); flyToBag(); };
+    $('#colBtn').onclick = () => { const col = P[open.slug].col; closeFocus(); setFilter(col); };
+  }
+  const chars = splitTitle(title);
+  body.classList.add('focus'); focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; fClose.inert = false;
+  gsap.set(fIn, { x: 0 }); gsap.set(car, { y: 0 }); carIdx = 0;
+  if (!maison) goSlide(0, { anim: false });
+  gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 });
+  const tl = focusTl = gsap.timeline();
+  tl.to(UI, { y: 50, opacity: 0, duration: .5 * D, ease: 'cubic.in', pointerEvents: 'none' }, .1 * D);
+  shift.classList.add('aside');
+  tl.to(shift, { xPercent: phone() ? 100 : 60, duration: 1.5 * D, ease: expoShift }, 0);
+  tl.from(chars, { yPercent: 110, duration: .9 * D, ease: 'power4.out', stagger: .025 * D }, .5 * D);
+  if (!maison) {
+    const src = open.src, slides = $$('.slide img', car), first = slides[0], rest = slides.slice(1);
+    gsap.set(rest, { scale: 0 });
+    if (src && !phone() && !RM) {                     // the clicked piece grows from its square into the first slide
+      const a = objRect(src._img, slug), b = objRect(first, slug);
+      gsap.set(src._img, { opacity: 0 });
+      tl.fromTo(first, { x: a.cx - b.cx, y: a.cy - b.cy, scale: a.m / b.m }, { x: 0, y: 0, scale: 1, duration: 1.2, ease: 'power4.inOut' }, 0);
+    } else tl.fromTo(first, { scale: 0 }, { scale: 1, duration: .6 * D, ease: 'back.out(1.7)' }, .5 * D);
+    tl.to(rest, { scale: 1, duration: .5 * D, ease: 'back.out(1.7)', stagger: .06 * D }, 1.5 * D);
+    tl.to([marq, ctx], { opacity: 1, duration: .5 * D }, 1.5 * D);
+    makeCarDrag();
+  } else tl.fromTo('#maison', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .8 * D, ease: 'power3.out' }, .9 * D);
+  tl.to(fClose, { scale: 1, opacity: 1, duration: .5 * D, ease: 'back.out(1.7)' }, 1.5 * D);
+  tl.from($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .5 * D, stagger: .1 * D }, 1.5 * D);
+  tl.add(() => focusEl.focus({ preventScroll: true }));
+}
+function focusOn(slug, { push = true } = {}) {
+  const p = P[slug]; if (!p) return;
+  if (isGrid) setGrid(false, { quick: true });
+  if (bySlug[slug].classList.contains('out')) setFilter(null, { quick: true });
+  if (open && !open.maison && open.mates.includes(slug)) { goSlide(open.mates.indexOf(slug)); return; }
+  const it = bySlug[slug], r = it.getBoundingClientRect();         // an off-screen piece is brought into the field first
+  if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) { sec.classList.remove('ease'); bringIntoView(it); sec.classList.add('ease'); }
+  if (!it._shown) { it._shown = true; gsap.set(it._img, { scale: 1 }); }
+  openPanel({ title: C[p.col].name, slug, push });
+}
+function makeCarDrag() {
+  carDrag?.kill();
+  const n = open.mates.length, h = slideH();
+  carDrag = Draggable.create(car, { type: 'y', inertia: true, edgeResistance: .9, bounds: { minY: -(n - 1) * h, maxY: 0 },
+    snap: v => -clamp(Math.round(-v / h), 0, n - 1) * h,
+    onThrowComplete() { goSlide(Math.round(-this.y / h), { anim: false }); },
+    onDragStart() { car.classList.add('dragging'); }, onDragEnd() { car.classList.remove('dragging'); } })[0];
+}
+let wheelLock = 0, wheelAcc = 0;
+focusEl.addEventListener('wheel', e => {
+  if (!open || open.maison) return; e.preventDefault();
+  wheelAcc += e.deltaY; const now = performance.now();
+  if (now < wheelLock || Math.abs(wheelAcc) < 30) return;
+  goSlide(carIdx + (wheelAcc > 0 ? 1 : -1)); wheelAcc = 0; wheelLock = now + 650;
+}, { passive: false });
+function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did it), 'swap' (another panel replaces it)
+  if (!open) return;
+  const o = open; open = null; focusTl?.kill(); carDrag?.kill(); carDrag = null;
+  focusEl.inert = true; fClose.inert = true; focusEl.setAttribute('aria-hidden', 'true');
+  if (!mode) { if (o.pushed) { ignorePop = true; history.back(); } else history.replaceState(null, '', baseHash()); }
+  const src = o.src;
+  if (mode === 'swap' || RM) {
+    gsap.set(shift, { xPercent: 0 }); gsap.set(fIn, { x: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 });
+    if (src) gsap.set(src._img, { opacity: 1, scale: 1 });
+    if (mode !== 'swap') { gsap.set(UI, { y: 0, opacity: 1, pointerEvents: 'auto' }); body.classList.remove('focus'); shift.classList.remove('aside'); if (!booting) drag.enable(); }
+    return;
+  }
+  const tl = gsap.timeline({ onComplete: () => { if (!open) { body.classList.remove('focus'); shift.classList.remove('aside'); gsap.set(fIn, { x: 0 }); if (!booting && !isGrid) drag.enable(); } } });
+  tl.to(fClose, { scale: 0, opacity: 0, duration: .3 }, 0).to([marq, ctx], { opacity: 0, duration: .3 }, 0);
+  tl.to(shift, { xPercent: 0, duration: 1.1, ease: 'power3.inOut' }, 0);
+  tl.to(fIn, { x: -innerWidth * (phone() ? 1 : .6), duration: 1.1, ease: 'power3.inOut' }, 0);
+  if (src) tl.fromTo(src._img, { scale: 0, opacity: 1 }, { scale: 1, duration: .6, ease: 'back.out(1.7)' }, .85);
+  tl.to(UI, { y: 0, opacity: 1, duration: .6, ease: 'cubic.out', pointerEvents: 'auto' }, 1.0);
+  if (src && !isGrid && mode !== 'history') tl.add(() => src.focus({ preventScroll: true }), 1.1);
+}
+fClose.onclick = () => closeFocus();
+shift.addEventListener('pointerdown', () => { if (open) closeFocus(); }, true);   // a press on the field closes, like a click outside
+focusEl.inert = true; fClose.inert = true;
+
+function renderMaison() {
+  const H = { 1: '10h30 – 20h30', 2: '10h30 – 20h30', 3: '10h30 – 20h30', 4: '10h30 – 20h30', 5: '10h30 – 12h30 · 13h30 – 20h30', 6: '10h30 – 20h30', 0: 'Fermé' };
+  const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], today = new Date().getDay();
+  $('#maison').innerHTML = `<p class="lede">Une adresse pour celles et ceux qui reçoivent. Porcelaine, cristal, linge brodé, bougies et objets de caractère, choisis un par un.</p>
+    <p>Au showroom de l’avenue Youssef Ibn Tachfine, plus de trois mille pièces attendent d’être touchées, comparées, assemblées. L’équipe vous aide à composer un service, une table de fête ou un cadeau, et chaque pièce part emballée à la main.</p>
+    <p>Les grandes maisons européennes y côtoient l’artisanat marocain, le zellige, la chebka, le laiton ciselé, pour une table à la fois d’ici et d’ailleurs.</p>
+    <h4>Le showroom</h4><address>Avenue Youssef Ibn Tachfine<br>Résidence Chahbae C · Tanger<br><a href="tel:+212661507462">06 61 50 74 62</a></address>
+    <ul>${[1, 2, 3, 4, 5, 6, 0].map(d => `<li class="${d === today ? 'today' : ''}"><span>${days[d]}</span><span>${H[d]}</span></li>`).join('')}</ul>
+    <h4>Service</h4><p>Livraison à Tanger 20 MAD, partout au Maroc 35 MAD. Paiement à la livraison. Emballage cadeau offert, carte écrite à la main.</p>`;
+}
+
+/* ───────── grid view: a page of collection cards, each a row of its pieces ───────── */
+const gGrid = $('#gGrid');
+gGrid.innerHTML = VH.collections.map(c => { const ps = VH.products.filter(p => p.col === c.id);
+  return `<div class="g-item"><div class="card" data-col="${c.id}" role="group" aria-label="${c.name}"><div class="track">${ps.map(p => `<div class="sl" data-s="${p.slug}"><img alt="${p.name}" src="${F[p.slug].src}" draggable="false"></div>`).join('')}</div>
+    <button class="go" data-col="${c.id}"><span class="t" data-label="voir"></span><span class="ic" aria-hidden="true">→</span></button><span class="bar5"><i></i></span><span class="more">Glissez pour voir</span></div>
+    <div class="g-info"><b>${c.name}</b><span>${ps.length} pièces</span></div></div>`; }).join('');
+rollAll(gGrid);
+$$('.card .sl img', gGrid).forEach(im => place(im, im.parentElement.dataset.s, .6));
+$$('.g-h .ln', $('#gridPage')).forEach(l => { l.innerHTML = `<span>${l.textContent}</span>`; });
+const cards = $$('.card', gGrid).map(card => {
+  const track = $('.track', card), n = track.children.length, bar = $('.bar5', card), thumb = $('i', bar);
+  thumb.style.width = (100 / n) + '%';
+  let idx = 0, startX = 0, hide;
+  const w = () => card.clientWidth;
+  const moveThumb = x => thumb.style.left = (clamp(-x / ((n - 1) * w()), 0, 1) * (100 - 100 / n)) + '%';
+  const d = Draggable.create(track, { type: 'x', inertia: true, edgeResistance: .9, dragClickables: true, minimumMovement: 6, bounds: { minX: -(n - 1) * w(), maxX: 0 },
+    onPress() { startX = this.x; },
+    onDragStart() { clearTimeout(hide); bar.style.opacity = 1; card.style.cursor = 'grabbing'; hideCursor(); },
+    onDrag() { moveThumb(this.x); }, onThrowUpdate() { moveThumb(this.x); },
+    onThrowComplete() { hide = setTimeout(() => bar.style.opacity = 0, 2000); },
+    onDragEnd() { card.style.cursor = ''; },
+    snap(v) { if (v < startX - 20 && idx < n - 1) idx++; else if (v > startX + 20 && idx > 0) idx--; return -idx * w(); },   // one piece per gesture
+    onClick(e) { if (e.target.closest('.go')) return; openFromCard(card, idx); } })[0];
+  return { card, track, d, n, get idx() { return idx; }, fit() { d.applyBounds({ minX: -(n - 1) * w(), maxX: 0 }); gsap.set(track, { x: -idx * w() }); d.update(); } };
+});
+function openFromCard(card, i) { focusOn($$('.sl', card)[i ?? 0].dataset.s); }
+$$('.card .go', gGrid).forEach(b => b.onclick = () => { const c = cards.find(x => x.card.contains(b)); openFromCard(c.card, c.idx); });
+const gio = new IntersectionObserver(es => es.forEach(x => { if (!x.isIntersecting || x.target._in) return; x.target._in = true;
+  gsap.to($$('.sl img', x.target), { scale: 1, duration: .8 * D, ease: 'back.out(1.7)', stagger: .1 * D, delay: .1 * D });
+  gsap.to(x.target, { borderColor: 'rgba(150,146,136,.9)', duration: 1 * D, delay: .5 * D }); }), { threshold: .15 });
+function setGrid(on, { quick = false } = {}) {
   if (on === isGrid) return;
-  closeGroups(); hideLabel();
-  const live = pieces.filter(e => !e.classList.contains('out'));
-  const state = hasFlip && animate && !RM ? Flip.getState(live) : null;
-  isGrid = on;
+  isGrid = on; closeGroups(); hideCursor(); const vb = $('#viewBtn'); vb.disabled = true;
+  const done = () => { vb.disabled = false; updateViewBtn(); syncHash(); };
   if (on) {
-    body.classList.add('gridview'); grid.setAttribute('aria-hidden', 'false'); field.setAttribute('aria-hidden', 'true');
-    scrollTo(0, 0);
-    pieces.forEach(e => { $('.slot', cards[e.dataset.slug]).appendChild(e); e.style.transform = ''; e.style.visibility = ''; e._off = undefined; gridSize(e); });
+    if (open) closeFocus('swap');
+    drag.disable(); unswell(); gsap.killTweensOf(sec);
+    const go = () => {
+      items.forEach(e => e._shown = false); gsap.set(items.map(e => e._img), { scale: 0 });
+      body.classList.add('grid'); $('#gridPage').setAttribute('aria-hidden', 'false'); scrollTo(0, 0);
+      gsap.set([$('#filterGrp'), $('#zoom')], { autoAlpha: 0 });
+      cards.forEach(c => c.fit());
+      if (quick || RM) { cards.forEach(({ card }) => { card._in = true; card.style.borderColor = 'rgba(150,146,136,.9)'; }); gsap.set($$('.sl img', gGrid), { scale: 1 }); done(); return; }
+      gsap.from($$('.g-h .ln>span'), { yPercent: 110, duration: 1, ease: 'power4.out', stagger: .12 });
+      gsap.from('.g-p', { opacity: 0, y: 16, duration: .8, delay: .3, ease: 'power3.out' });
+      cards.forEach(({ card }) => { if (!card._in) gio.observe(card); });
+      setTimeout(done, 900);
+    };
+    if (quick || RM) go(); else gsap.to(visible().map(e => e._img), { scale: 0, duration: .45, ease: 'power2.in', stagger: { amount: .4, from: 'random' }, onComplete: go });
   } else {
-    body.classList.remove('gridview'); grid.setAttribute('aria-hidden', 'true'); field.removeAttribute('aria-hidden');
-    pieces.forEach(e => field.appendChild(e));
-    layout(); if (!wrap) fitZoom(); render();
+    const back = () => {
+      body.classList.remove('grid'); $('#gridPage').setAttribute('aria-hidden', 'true'); scrollTo(0, 0);
+      gsap.set([$('#filterGrp'), $('#zoom')], { autoAlpha: 1 });
+      setBounds(); drag.enable();
+      if (quick || RM) { live().forEach(e => e._shown = true); gsap.set(items.map(e => e._img), { scale: 1 }); }
+      // otherwise the pieces pop back in through the IntersectionObserver as the field reappears
+      done();
+    };
+    if (quick || RM) back(); else gsap.to('#gridPage', { opacity: 0, duration: .35, onComplete: () => { gsap.set('#gridPage', { opacity: 1 }); back(); } });
   }
-  updateViewBtn();
-  if (state) {
-    flipping = true;
-    Flip.from(state, { duration: 1.05, ease: 'power2.inOut', absolute: true, stagger: .008, simple: true,
-      onComplete: () => { gsap.set(pieces, { clearProps: 'transform,position,top,left,translate,rotate,scale' }); flipping = false; dirty = true; if (!isGrid) render(); } });
-  }
-  syncHash();
 }
 function updateViewBtn() {
-  const b = $('#viewBtn'), t = $('.t', b);
-  t.dataset.label = isGrid ? 'vue libre' : 'vue grille'; roll(t);
-  $('.ic i', b).className = isGrid ? 'dots free' : 'dots';
-  b.setAttribute('aria-pressed', isGrid); b.setAttribute('aria-label', t.dataset.label);
+  const vb = $('#viewBtn'), t = $('.t', vb); roll(t, isGrid ? 'vue libre' : 'vue grille');
+  $('i', vb).className = isGrid ? 'dots free' : 'dots'; vb.setAttribute('aria-pressed', isGrid);
 }
 $('#viewBtn').onclick = () => setGrid(!isGrid);
 
-/* ───────── filters ───────── */
-let filter = null;
+/* ───────── filter: the field re-flows with Flip ───────── */
 const fp = $('#filterPills');
-fp.innerHTML = `<button class="pill x" data-close="filter" aria-label="Fermer les filtres"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
-  <button class="pill" data-f="" aria-pressed="true">tout <small>${pieces.length}</small></button>` +
-  VH.collections.map(c => `<button class="pill" data-f="${c.id}" aria-pressed="false">${c.name.toLowerCase()} <small>${VH.products.filter(p => p.col === c.id).length}</small></button>`).join('');
+fp.innerHTML = `<button class="pill light x" data-close aria-label="Fermer les filtres"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
+  <button class="pill light" data-f="" aria-pressed="true">tout <b>+</b></button>` + VH.collections.map(c => `<button class="pill light" data-f="${c.id}" aria-pressed="false">${c.name.toLowerCase()} <b>+</b></button>`).join('');
 $$('[data-f]', fp).forEach(b => b.onclick = () => setFilter(b.dataset.f || null));
-function setFilter(id, { animate = true } = {}) {
+function setFilter(id, { quick = false } = {}) {
   if (id === filter) return;
-  hideLabel();
-  const before = pieces.filter(e => !e.classList.contains('out'));
-  const state = hasFlip && animate && !RM ? Flip.getState(before) : null;
+  if (isGrid) setGrid(false, { quick: true });
+  unswell(); gsap.killTweensOf(sec);
+  const state = !quick && !RM ? Flip.getState(live()) : null;
   filter = id;
-  pieces.forEach(e => { const out = !!id && e._p.col !== id; e.classList.toggle('out', out); cards[e.dataset.slug].classList.toggle('out', out); e.toggleAttribute('inert', out); });
-  vis = pieces.filter(e => !e.classList.contains('out'));
+  items.forEach(e => { const out = !!id && e._p.col !== id; e.classList.toggle('out', out); e.inert = out; });
+  columns(); setBounds();
+  const c = centre(); sec.classList.remove('ease'); gsap.set(sec, { x: clamp(c.x, B.minX, B.maxX), y: clamp(c.y, B.minY, B.maxY) }); drag.update();
+  live().forEach(e => { if (!e._shown) { e._shown = true; gsap.set(e._img, { scale: 1 }); } });
+  if (state) Flip.from(state, { duration: .8, ease: 'cubic.inOut', stagger: .02, absolute: true, onEnter: els => gsap.fromTo(els, { scale: 0 }, { scale: 1, duration: .6, ease: 'back.out(1.7)', delay: .3 }), onComplete: () => sec.classList.add('ease') });
+  else sec.classList.add('ease');
   $$('[data-f]', fp).forEach(b => b.setAttribute('aria-pressed', (b.dataset.f || null) === id));
-  $('#filterBtn .t').dataset.label = id ? C[id].name.toLowerCase() : 'filtrer'; roll($('#filterBtn .t'));
-  if (isGrid) vis.forEach(gridSize);
-  else { layout(); fitZoom(); render(); }
-  if (state) {
-    flipping = true;
-    Flip.from(state, { targets: vis, duration: .95, ease: 'power2.inOut', absolute: !isGrid, stagger: .01, simple: true,
-      onEnter: els => gsap.fromTo(els, { opacity: 0, scale: .85 }, { opacity: 1, scale: 1, duration: .6, delay: .35, ease: 'power2.out' }),
-      onComplete: () => { gsap.set(pieces, { clearProps: 'transform,position,top,left,opacity,scale,translate,rotate' }); flipping = false; dirty = true; } });
-  }
+  roll($('#filterBtn .t'), id ? C[id].name.toLowerCase() : 'filtrer');
   syncHash();
 }
 
-/* bottom bar groups open in place */
+/* bottom bar: menu and filter open in place, one at a time; pills pop in */
 const groups = { menu: $('#menuGrp'), filter: $('#filterGrp') };
-function openGroup(n) { $('#bar').classList.toggle('has-open', !!n); Object.entries(groups).forEach(([k, g]) => { g.classList.toggle('open', k === n); $('.pills', g).inert = k !== n; $('.sb', g).setAttribute('aria-expanded', k === n); }); }
-function closeGroups() { openGroup(null); }
+function openGroup(n) {
+  $('#bar').classList.toggle('has-open', !!n);
+  Object.entries(groups).forEach(([k, g]) => { const on = k === n; g.classList.toggle('open', on); $('.pills', g).inert = !on; $('.sb', g).setAttribute('aria-expanded', on); });
+  if (n && !RM) gsap.from($$('.pill', groups[n]), { y: 14, opacity: 0, duration: .45, ease: 'back.out(2)', stagger: .04 });
+  if (n) setTimeout(() => $('.pill:not(.x)', groups[n])?.focus({ preventScroll: true }), 30);
+}
+function closeGroups() { if ($('#bar').classList.contains('has-open')) openGroup(null); }
 $('#menuBtn').onclick = () => openGroup('menu');
 $('#filterBtn').onclick = () => openGroup('filter');
 $$('[data-close]').forEach(b => b.onclick = closeGroups);
-$$('#menuPills a[href^="#/"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); closeGroups(); const h = a.getAttribute('href').slice(2); if (h === 'maison') openMaison(true); else if (h === 'boutique') { closeFocus('switch'); setFilter(null); setGrid(true); syncHash(); } }));
+$('[data-go="grid"]').onclick = () => { closeGroups(); if (open) closeFocus(); setFilter(null, { quick: true }); setGrid(true); };
+$('[data-go="maison"]').addEventListener('click', e => { e.preventDefault(); closeGroups(); if (isGrid) setGrid(false, { quick: true }); openPanel({ title: 'La maison', maison: true }); });
+openGroup(null);
 
-/* ───────── focus panel ───────── */
-const focusEl = $('#focus'), fBody = $('#fBody'), fly = $('#fly');
-let open = null;   // { slug | maison, pushed, src }
-const SERV = `<div class="f-serv"><div><b>Livraison</b>Tanger 20 MAD, partout au Maroc 35 MAD</div><div><b>Paiement</b>À la livraison</div><div><b>Cadeau</b>Emballage offert, carte écrite à la main</div><div><b>Showroom</b>Avenue Youssef Ibn Tachfine, Tanger</div></div>`;
-function pieceHTML(p) {
-  const c = C[p.col], mates = VH.products.filter(q => q.col === p.col);
-  return `<p class="f-k">${c.universe} · ${mates.length} pièces</p><h2 class="f-h" id="fTitle">${c.name}</h2>
-    <div class="f-main"><div class="f-thumbs" role="group" aria-label="Les pièces de la collection">${mates.map(q => `<button data-s="${q.slug}" aria-label="${q.name}" aria-current="${q.slug === p.slug}"><img src="${F[q.slug].src}" alt=""></button>`).join('')}</div>
-      <div class="f-stage"><img id="fImg" alt=""></div></div>
-    <div class="f-info"><h3 id="fName"></h3><div class="f-row"><span id="fSub"></span><span class="price" id="fPrice"></span></div><p class="f-desc" id="fDesc"></p>
-      <div class="f-cta"><button class="sb dark" id="addBtn"><span class="t" data-label="ajouter à la sélection">ajouter à la sélection</span><span class="ic" aria-hidden="true">+</span></button>
-      <button class="sb light" id="colBtn"><span class="t" data-label="toute la collection">toute la collection</span><span class="ic" aria-hidden="true">→</span></button></div>${SERV}</div>`;
-}
-function fill(p, swap) {
-  const im = $('#fImg'), big = p.top || p.img;
-  im.src = big.src; im.alt = p.name;
-  if (swap) { im.classList.remove('swap'); void im.offsetWidth; im.classList.add('swap'); }
-  $('#fName').textContent = p.name; $('#fSub').textContent = p.sub;
-  $('#fPrice').innerHTML = `${p.price.toLocaleString('fr-FR').replace(/\s/g, ' ')}<small>MAD</small>`;
-  $('#fDesc').textContent = p.desc;
-  $$('.f-thumbs button', fBody).forEach(b => b.setAttribute('aria-current', b.dataset.s === p.slug));
-}
-function focusOn(slug, src) {
-  const p = P[slug]; if (!p) return;
-  closeGroups(); hideLabel();
-  const same = open && !open.maison && P[open.slug].col === p.col;
-  if (open && same) { open.slug = slug; fill(p, true); history.replaceState(null, '', '#/p/' + slug); return; }
-  fBody.innerHTML = pieceHTML(p); rollAll(fBody); fill(p, false); fBody.scrollTop = 0;
-  $$('.f-thumbs button', fBody).forEach(b => b.onclick = () => focusOn(b.dataset.s));
-  $('#addBtn').onclick = () => { addToCart(open.slug, 1); flyToBag(); };
-  $('#colBtn').onclick = () => { const col = P[open.slug].col; closeFocus('switch'); setFilter(col); };
-  const wasOpen = !!open;
-  const pushed = wasOpen ? open.pushed : location.hash !== '#/p/' + slug;
-  if (!wasOpen && pushed) history.pushState({ f: 1 }, '', '#/p/' + slug); else history.replaceState(history.state, '', '#/p/' + slug);
-  open = { slug, pushed, src: src || null };
-  showPanel(open.src);
-}
-let focusT;
-function showPanel(src) {
-  focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; $('#fClose').inert = false;
-  const go = () => { body.classList.add('focus'); clearTimeout(focusT); focusT = setTimeout(() => open && focusEl.focus({ preventScroll: true }), 820); };
-  const sr = src && src.getBoundingClientRect();
-  if (!src || RM || src._off || !sr.width || sr.bottom < 0 || sr.top > innerHeight) { go(); return; }
-  // the piece flies from the field into the panel while the panel slides in
-  const im = $('#fImg');
-  const run = () => {
-    const pr = focusEl.getBoundingClientRect(), ir = im.getBoundingClientRect();
-    const ph = innerWidth <= 760, ox = ph ? 0 : -pr.left, oy = ph ? (innerHeight - pr.height) - pr.top : 0;
-    const objMax = Math.max(ir.width, ir.height), pad = (src._f.pad || 0) * objMax;
-    const f = src._f, s = objMax / (Math.max(f.w, f.h) / (1 + 2 * (f.pad || 0)));
-    const tw = f.w * s, th = f.h * s, tx = ir.left + ox + ir.width / 2 - tw / 2, ty = ir.top + oy + ir.height / 2 - th / 2;
-    const a = src.getBoundingClientRect();
-    const c = new Image(); c.src = src.firstChild.src; c.style.width = a.width + 'px'; c.style.height = a.height + 'px'; fly.appendChild(c);
-    src.style.opacity = '0'; im.style.opacity = '0';
-    const k = tw / a.width;
-    c.animate([{ transform: `translate(${a.left}px,${a.top}px) scale(1)` }, { transform: `translate(${tx}px,${ty}px) scale(${k})` }], { duration: 820, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' })
-      .onfinish = () => { im.style.opacity = ''; c.remove(); src.style.opacity = ''; };
-    void pad;
-  };
-  if (im.complete && im.naturalWidth) { run(); go(); } else { im.onload = () => { im.onload = null; run(); }; go(); }
-}
-/* mode: undefined = the visitor closed it (Back pops our entry), 'history' = Back already did,
-   'switch' = closing on the way to another state (replace, never an async back) */
-function closeFocus(mode) {
-  if (!open) return;
-  const o = open; open = null; clearTimeout(focusT);
-  body.classList.remove('focus'); focusEl.setAttribute('aria-hidden', 'true'); focusEl.inert = true; $('#fClose').inert = true;
-  if (mode !== 'history') { if (o.pushed && !mode) { ignorePop = true; history.back(); } else history.replaceState(null, '', baseHash()); }
-  const back = bySlug[o.slug], had = focusEl.contains(document.activeElement) || document.activeElement === $('#fClose');
-  if (had && back && !isGrid && !back.classList.contains('out') && mode !== 'switch') setTimeout(() => back.focus({ preventScroll: true }), 50);
-}
-focusEl.inert = true; $('#fClose').inert = true;
-$('#fClose').onclick = () => closeFocus();
-// a press on the open field closes the panel; a press on a piece swaps it instead
-stage.addEventListener('pointerdown', e => { if (open && innerWidth > 760 && !e.target.closest('.gc') && !(isField() && hitTest(e.clientX, e.clientY))) closeFocus(); }, true);
-
-/* la maison, in the same panel */
-function openMaison(push) {
-  closeGroups(); hideLabel();
-  const H = { 1: '10h30 – 20h30', 2: '10h30 – 20h30', 3: '10h30 – 20h30', 4: '10h30 – 20h30', 5: '10h30 – 12h30 · 13h30 – 20h30', 6: '10h30 – 20h30', 0: 'Fermé' };
-  const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], today = new Date().getDay();
-  fBody.innerHTML = `<p class="f-k">La maison</p><h2 class="f-h" id="fTitle">Vogue Home, Tanger</h2>
-    <p class="m-lede">Une adresse pour celles et ceux qui reçoivent. Porcelaine, cristal, linge brodé, bougies et objets de caractère, choisis un par un pour composer des tables qui se souviennent.</p>
-    <p class="m-body">Au showroom de l’avenue Youssef Ibn Tachfine, plus de trois mille pièces attendent d’être touchées, comparées, assemblées. L’équipe vous aide à composer un service, une table de fête ou un cadeau, et chaque pièce part emballée à la main.</p>
-    <p class="m-body">Les grandes maisons européennes y côtoient l’artisanat marocain, le zellige, la chebka, le laiton ciselé, pour une table à la fois d’ici et d’ailleurs.</p>
-    <div class="m-info"><h4>Le showroom</h4><address>Avenue Youssef Ibn Tachfine<br>Résidence Chahbae C · Tanger<br><a href="tel:+212661507462">06 61 50 74 62</a></address>
-    <ul class="hours">${[1, 2, 3, 4, 5, 6, 0].map(d => `<li class="${d === today ? 'today' : ''}"><span>${days[d]}</span><span>${H[d]}</span></li>`).join('')}</ul></div>
-    <div class="f-cta"><a class="sb dark" href="https://wa.me/212661507462" target="_blank" rel="noopener"><span class="t" data-label="nous écrire sur WhatsApp">nous écrire sur WhatsApp</span><span class="ic" aria-hidden="true">→</span></a></div>${SERV}`;
-  rollAll(fBody); fBody.scrollTop = 0;
-  let pushed;
-  if (open) { pushed = open.pushed; history.replaceState(history.state, '', '#/maison'); }
-  else { pushed = push && location.hash !== '#/maison'; if (pushed) history.pushState({ f: 1 }, '', '#/maison'); }
-  open = { maison: true, slug: null, pushed, src: null };
-  showPanel(null);
-}
-
-/* ───────── routing: the hash mirrors the state, back closes the panel ───────── */
+/* ───────── routing ───────── */
 let ignorePop = false;
 function baseHash() { return filter ? '#/c/' + filter : isGrid ? '#/boutique' : '#/'; }
 function syncHash() { if (!open) history.replaceState(null, '', baseHash()); }
@@ -423,99 +440,85 @@ function parse(h = location.hash) {
 addEventListener('popstate', () => {
   if (ignorePop) { ignorePop = false; return; }
   const r = parse();
-  if (r.focus) { if (!open || open.slug !== r.focus) focusOn(r.focus, null); return; }
-  if (r.maison) { if (!open || !open.maison) openMaison(false); return; }
-  if (open) closeFocus(true);
-  if (r.filter !== undefined) setFilter(r.filter); else if (filter) setFilter(null);
+  if (r.focus) { if (!open || open.slug !== r.focus) focusOn(r.focus, { push: false }); return; }
+  if (r.maison) { if (!open || !open.maison) openPanel({ title: 'La maison', maison: true, push: false }); return; }
+  if (open) closeFocus('history');
+  if ((r.filter || null) !== filter) setFilter(r.filter || null);
   if (!r.filter && !!r.grid !== isGrid) setGrid(!!r.grid);
 });
-$('.brand').addEventListener('click', e => { e.preventDefault(); closeFocus('switch'); setFilter(null); setGrid(false); });
+$('.brand').addEventListener('click', e => { e.preventDefault(); if (open) closeFocus(); setFilter(null, { quick: true }); setGrid(false); });
 
 /* ───────── selection (cart) ───────── */
 let cart = [];
 try { const m = {}; for (const l of JSON.parse(localStorage.getItem('vh2cart') || '[]')) { const q = Math.floor(+l?.q); if (l && P[l.slug] && q > 0) m[l.slug] = Math.min(99, (m[l.slug] || 0) + q); } cart = Object.entries(m).map(([slug, q]) => ({ slug, q })); } catch (e) { cart = []; }
 let zone = 'tanger';
 const saveCart = () => { try { localStorage.setItem('vh2cart', JSON.stringify(cart)); } catch (e) { } };
-function addToCart(slug, q) { const l = cart.find(x => x.slug === slug); if (l) l.q += q; else cart.push({ slug, q }); saveCart(); renderCart(); toast(`${P[slug].name} · ajouté à votre sélection`); }
+function addToCart(slug, q) { const l = cart.find(x => x.slug === slug); if (l) l.q = Math.min(99, l.q + q); else cart.push({ slug, q }); saveCart(); renderCart(); toast(`${P[slug].name} · ajouté à votre sélection`); }
 function renderCart() {
-  const n = cart.reduce((a, l) => a + l.q, 0); $('#bagCount').textContent = n;
+  $('#bagCount').textContent = cart.reduce((a, l) => a + l.q, 0);
   const cb = $('#cartBody'), foot = $('#cartFoot');
   if (!cart.length) { cb.innerHTML = '<p class="empty">Votre sélection est vide.</p>'; foot.innerHTML = ''; return; }
   cb.innerHTML = cart.map(l => { const p = P[l.slug]; return `<div class="line"><img src="${F[l.slug].src}" alt=""><div><b>${p.name}</b><small>${p.sub}</small><div class="q"><button data-s="${l.slug}" data-d="-1" aria-label="Retirer un">−</button><span>${l.q}</span><button data-s="${l.slug}" data-d="1" aria-label="Ajouter un">+</button></div></div><span>${money(p.price * l.q)}</span></div>`; }).join('');
   const sub = cart.reduce((a, l) => a + P[l.slug].price * l.q, 0), ship = zone === 'tanger' ? 20 : 35;
   foot.innerHTML = `<div class="seg"><button data-z="tanger" class="${zone === 'tanger' ? 'on' : ''}">Tanger · 20 MAD</button><button data-z="maroc" class="${zone === 'maroc' ? 'on' : ''}">Autres villes · 35 MAD</button></div>
     <div class="tot"><span>Sous-total</span><span>${money(sub)}</span></div><div class="tot"><span>Livraison</span><span>${money(ship)}</span></div>
-    <div class="tot big"><span>Total</span><span>${money(sub + ship)}</span></div><button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison">commander</span><span class="ic" aria-hidden="true">→</span></button>`;
+    <div class="tot big"><span>Total</span><span>${money(sub + ship)}</span></div><button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison"></span><span class="ic" aria-hidden="true">→</span></button>`;
   rollAll(foot);
-  $$('[data-d]', cb).forEach(b => b.onclick = () => { const l = cart.find(x => x.slug === b.dataset.s); l.q += +b.dataset.d; if (l.q <= 0) cart = cart.filter(x => x !== l); saveCart(); renderCart(); });
+  $$('[data-d]', cb).forEach(b => b.onclick = () => { const l = cart.find(x => x.slug === b.dataset.s); l.q = Math.min(99, l.q + +b.dataset.d); if (l.q <= 0) cart = cart.filter(x => x !== l); saveCart(); renderCart(); });
   $$('.seg [data-z]', foot).forEach(b => b.onclick = () => { zone = b.dataset.z; renderCart(); });
   $('#orderBtn').onclick = () => toast('Démo : la commande serait envoyée au showroom Vogue Home.');
 }
-function toggleCart(o) { body.classList.toggle('cart-open', o); $('#cart').inert = !o; if (o) { closeGroups(); setTimeout(() => $('#cartClose').focus(), 60); } else $('#bagBtn').focus({ preventScroll: true }); }
+function toggleCart(o) { body.classList.toggle('cart-open', o); $('#cart').inert = !o; if (o) { closeGroups(); hideCursor(); setTimeout(() => $('#cartClose').focus(), 60); } else $('#bagBtn').focus({ preventScroll: true }); }
 $('#cart').inert = true;
-$('#bagBtn').onclick = () => toggleCart(true);
-$('#cartClose').onclick = () => toggleCart(false);
-$('#cartScrim').onclick = () => toggleCart(false);
+$('#bagBtn').onclick = () => toggleCart(true); $('#cartClose').onclick = () => toggleCart(false); $('#cartScrim').onclick = () => toggleCart(false);
 function flyToBag() {
-  const im = $('#fImg'); if (!im) return;
-  const a = im.getBoundingClientRect(), b = $('#bagBtn b').getBoundingClientRect();
-  const c = new Image(); c.src = im.src; c.style.cssText = `position:fixed;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;object-fit:contain;z-index:99;pointer-events:none`;
+  const im = $$('.slide img', car)[carIdx]; if (!im || RM) return;
+  const a = im.getBoundingClientRect(), b = $('#bagBtn b').getBoundingClientRect(), c = im.cloneNode();
+  c.style.cssText = `position:fixed;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;z-index:99;pointer-events:none;translate:none;transform:none`;
   body.appendChild(c);
-  c.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(.06)`, opacity: .6 }], { duration: RM ? 1 : 850, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' })
-    .onfinish = () => { c.remove(); const bb = $('#bagBtn'); bb.classList.remove('bump'); void bb.offsetWidth; bb.classList.add('bump'); };
+  gsap.to(c, { x: b.left + b.width / 2 - a.left - a.width / 2, y: b.top + b.height / 2 - a.top - a.height / 2, scale: .06, opacity: .6, duration: .85, ease: 'power3.inOut', onComplete: () => { c.remove(); const bb = $('#bagBtn'); bb.classList.remove('bump'); void bb.offsetWidth; bb.classList.add('bump'); } });
 }
 let toastT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
 renderCart();
 
 /* ───────── resize ───────── */
-let lastW = innerWidth, rT;
-addEventListener('resize', () => {
-  clearTimeout(rT);
-  rT = setTimeout(() => {
-    if (isGrid) { vis.forEach(gridSize); return; }
-    const fx = camX / WW, fy = camY / HH, wC = Math.abs(innerWidth - lastW) > 40; lastW = innerWidth;
-    layout(); if (wC) { camX = fx * WW; camY = fy * HH; } zTarget = zoom = clamp(zoom, zMin, ZMAX()); dirty = true;
-  }, 180);
-});
+let rT, lastPhone = phone();
+addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => {
+  if (phone() !== lastPhone) { lastPhone = phone(); columns(); }
+  setBounds(); moveTo(drag.x, drag.y); cards.forEach(c => c.fit());
+  if (open && !open.maison) { makeCarDrag(); goSlide(carIdx, { anim: false }); }
+  if (open) gsap.set(shift, { xPercent: phone() ? 100 : 60 });
+}, 150); });
 
-/* ───────── the ground: ivory linen, if the tile is there ───────── */
-const tile = new Image(); tile.onload = () => { stage.style.backgroundImage = `url(${tile.src})`; }; tile.src = 'img/s/linen-ivory.webp';
-
-/* ───────── first paint, the cloth rolls up once ───────── */
+/* ───────── first load: the whole collection small, then the field comes close ───────── */
 const r0 = parse();
-if (r0.filter) setFilter(r0.filter, { animate: false });
-layout(); fitZoom(); render();
-if (r0.grid || (RM && !r0.filter && !r0.focus)) setGrid(true, { animate: false });
-updateViewBtn();
-const reveal = () => {
-  body.classList.remove('booting');
-  if (RM) return;
-  const cx = innerWidth / 2, cy = innerHeight / 2;
-  vis.forEach(e => { if (e._off) return; const d = Math.hypot(e._sx - cx, e._sy - cy);
-    e.firstChild.animate([{ opacity: 0, transform: 'scale(1.18)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 900, delay: 80 + d * .5, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' }); });
-};
-let seen = false; try { seen = !!sessionStorage.getItem('vhIntro'); } catch (e) { }
-if (!seen && !RM && !r0.focus && !r0.maison) {
-  try { sessionStorage.setItem('vhIntro', '1'); } catch (e) { }
-  const cur = $('#curtain'), cloth = $('.c-cloth', cur), rl = $('.c-roll', cur), H = innerHeight + 40;
-  cur.classList.add('on', 'titled'); cloth.style.height = H + 'px'; rl.style.top = H + 'px';
-  let started = false;
-  const lift = () => {
-    if (started) return; started = true;
-    const t0 = performance.now(), dur = 1100;
-    const f = now => {
-      const t = clamp((now - t0) / dur, 0, 1), e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, h = (1 - e) * H;
-      cloth.style.height = h + 'px'; rl.style.top = h + 'px'; rl.style.backgroundPosition = `0 ${h * 1.7}px`; rl.style.height = (58 - 22 * (h / H)) + 'px';
-      if (t > .15) cur.classList.remove('titled');
-      if (t < 1) requestAnimationFrame(f); else cur.classList.remove('on');
-    };
-    requestAnimationFrame(f); setTimeout(reveal, 380);
-  };
-  cur.addEventListener('pointerdown', lift, { once: true });
-  Promise.race([Promise.all(pieces.slice(0, 14).map(e => e.firstChild.decode().catch(() => { }))), new Promise(r => setTimeout(r, 1800))]).then(() => setTimeout(lift, 900));
-} else reveal();
-if (r0.focus) focusOn(r0.focus, null);
-else if (r0.maison) openMaison(false);
-else syncHash();
+let seen = false; try { seen = sessionStorage.getItem('vhIntro') === '1'; sessionStorage.setItem('vhIntro', '1'); } catch (e) { }
+if (r0.filter) setFilter(r0.filter, { quick: true });
+updateViewBtn(); zoomButtons();
+const finish = () => { booting = false; body.classList.remove('booting'); drag.enable(); setBounds(); sec.classList.add('ease'); };
+const deep = r0.focus || r0.maison || r0.grid;
+if (RM || deep || seen) {
+  dims(100); gsap.set(xp, { scale: 1 }); B = bounds(); const c = centre();
+  gsap.set(sec, { x: clamp(c.x, B.minX, B.maxX), y: clamp(c.y, B.minY, B.maxY) }); drag.update();
+  gsap.set(UI, { y: 0, opacity: 1 }); finish();
+  if (r0.grid) setGrid(true, { quick: true });
+  else if (r0.focus) focusOn(r0.focus, { push: false });
+  else if (r0.maison) openPanel({ title: 'La maison', maison: true, push: false });
+  else { syncHash(); pop(visible(), { amount: RM ? 0 : .8 }); }
+  if (deep) live().forEach(e => { if (!e._shown) { e._shown = true; gsap.set(e._img, { scale: 1 }); } });
+} else {
+  drag.disable(); dims(200); gsap.set(xp, { scale: .5 }); gsap.set(UI, { y: 30, opacity: 0 });
+  const c = centre(); gsap.set(sec, { x: c.x, y: c.y }); drag.update();
+  syncHash();
+  await Promise.race([Promise.all(visible().slice(0, 24).map(e => e._img.decode().catch(() => { }))), new Promise(r => setTimeout(r, 1500))]);
+  pop(visible(), { amount: 1.5, delay: .25 });
+  const tl = gsap.timeline();
+  tl.to(xp, { scale: 1, duration: 2, delay: 2, ease: 'expo.inOut', onComplete: () => {
+    const W = xp.offsetWidth, H = xp.offsetHeight; dims(100);
+    gsap.set(sec, { x: drag.x + (xp.offsetWidth - W) / 2, y: drag.y + (xp.offsetHeight - H) / 2 }); drag.update();
+    finish(); pop(visible().filter(e => !e._shown));
+  } });
+  tl.to(UI, { y: 0, opacity: 1, duration: 1, ease: 'cubic.inOut', stagger: .2 }, '-=0.5');
+}
 })();

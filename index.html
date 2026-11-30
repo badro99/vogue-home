@@ -5,64 +5,78 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vogue Home · L’art de recevoir · Tanger</title>
 <meta name="description" content="Art de table, verrerie, bougies et décoration. Showroom à Tanger, livraison partout au Maroc.">
-<meta name="theme-color" content="#F3EFE6">
+<meta name="theme-color" content="#F4F0E8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Ccircle cx=%2220%22 cy=%2220%22 r=%2219%22 fill=%22%230C3C34%22/%3E%3Ctext x=%2220%22 y=%2225%22 text-anchor=%22middle%22 font-family=%22serif%22 font-size=%2214%22 fill=%22%23D9BF8A%22%3EVH%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..500&family=Jost:wght@300..500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body class="booting">
 
-<!-- the field: every piece of the shop at its real size, drag to explore -->
-<main id="stage" aria-label="Toutes les pièces">
-  <div id="field" role="list"></div>
-  <div id="grid" role="list" aria-hidden="true"></div>
+<!-- the field: every piece in its own square, at its real size; drag, throw, wheel, zoom -->
+<div id="shift">
+  <div id="xp" aria-label="Toutes les pièces">
+    <div id="sec" role="list"></div>
+  </div>
+</div>
+
+<!-- grid view: a page of collections, each card a row of its pieces -->
+<main id="gridPage" aria-hidden="true">
+  <h1 class="g-h" id="gHead"><span class="ln">Explorez l’art</span><span class="ln">de recevoir</span></h1>
+  <p class="g-p">Porcelaine, cristal, laiton et linge brodé, choisis pièce par pièce au showroom de Tanger. Six collections pour composer des tables qui se souviennent.</p>
+  <div class="g-grid" id="gGrid"></div>
 </main>
 
-<header id="top">
+<header id="nav">
   <a class="brand" href="#/" aria-label="Vogue Home, accueil">
-    <span class="ring"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1"/><text x="20" y="23.6" text-anchor="middle">VH</text></svg></span>
-    <span class="word">VOGUE HOME</span>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1"/><text x="20" y="23.6" text-anchor="middle">VH</text></svg>
+    <span>VOGUE HOME</span>
   </a>
-  <button class="sb light view" id="viewBtn" aria-pressed="false">
-    <span class="ic" aria-hidden="true"><i class="dots"></i></span><span class="t" data-label="vue grille">vue grille</span>
-  </button>
   <button class="bag" id="bagBtn" aria-label="Votre sélection"><span>Sélection</span><b id="bagCount">0</b></button>
 </header>
 
-<nav id="bar" aria-label="Navigation">
+<button class="viewBtn ui" id="viewBtn" aria-pressed="false">
+  <span class="ic" aria-hidden="true"><i class="dots"></i></span><span class="tx"><span class="t" data-label="vue grille"></span></span>
+</button>
+
+<nav id="bar" class="ui" aria-label="Navigation">
   <div class="grp" id="menuGrp">
-    <button class="sb dark" id="menuBtn" aria-expanded="false"><span class="ic" aria-hidden="true"><i class="lines"></i></span><span class="t" data-label="menu">menu</span></button>
+    <button class="sb dark" id="menuBtn" aria-expanded="false"><span class="ic" aria-hidden="true"><i class="lines"></i></span><span class="t" data-label="menu"></span></button>
     <div class="pills" id="menuPills">
-      <button class="pill x" data-close="menu" aria-label="Fermer le menu"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
-      <a class="pill" href="#/maison">la maison</a>
-      <a class="pill" href="#/boutique">toutes les pièces</a>
-      <a class="pill" href="https://wa.me/212661507462" target="_blank" rel="noopener">nous écrire</a>
+      <button class="pill dark x" data-close aria-label="Fermer le menu"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
+      <button class="pill dark" data-go="grid"><b>+</b> collections</button>
+      <a class="pill dark" href="#/maison" data-go="maison">la maison</a>
+      <a class="pill dark" href="https://wa.me/212661507462" target="_blank" rel="noopener">nous écrire</a>
     </div>
   </div>
   <div class="grp" id="filterGrp">
-    <button class="sb light" id="filterBtn" aria-expanded="false"><span class="ic" aria-hidden="true"><i class="sliders"></i></span><span class="t" data-label="filtrer">filtrer</span></button>
+    <button class="sb light" id="filterBtn" aria-expanded="false"><span class="ic" aria-hidden="true"><i class="sliders"></i></span><span class="t" data-label="filtrer"></span></button>
     <div class="pills" id="filterPills"></div>
   </div>
 </nav>
 
-<div id="zoom">
-  <span class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5" stroke="currentColor" stroke-width="1.1" fill="none"/></svg>Glissez pour explorer</span>
-  <button data-z="-1" aria-label="Dézoomer">−</button><button data-z="1" aria-label="Zoomer">+</button>
+<div id="zoom" class="ui">
+  <span class="hint" id="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5" stroke="currentColor" stroke-width="1.1" fill="none"/></svg>Glissez pour explorer</span>
+  <button class="zbtn" id="zOut" aria-label="Dézoomer">−</button><button class="zbtn" id="zIn" aria-label="Zoomer">+</button>
 </div>
 
-<div id="label" aria-hidden="true"><span>+</span><b></b><em></em></div>
+<div id="cursor" aria-hidden="true"><svg viewBox="0 0 22 22"><path d="M11 1.3v19.4M1.3 11h19.4" stroke="currentColor" stroke-width="1.6"/></svg><span></span></div>
 
-<!-- focus: one piece and its collection, Palmer-style side panel -->
-<aside id="focus" aria-hidden="true" aria-labelledby="fTitle" tabindex="-1">
-  <div class="f-scroll" id="fBody"></div>
-</aside>
-<button id="fClose" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
-<div id="fly" aria-hidden="true"></div>
-
-<!-- the green cloth: rolls up once, on the first visit -->
-<div id="curtain" aria-hidden="true"><div class="c-cloth"><div class="c-title"><span class="k">Art de table · Tanger</span><span class="h">L’art de recevoir</span></div></div><div class="c-roll"></div></div>
+<!-- focus: the collection opens at the left, the field steps aside -->
+<section id="focus" aria-hidden="true" aria-labelledby="fTitle" tabindex="-1">
+  <div id="fIn">
+    <h2 id="fTitle"></h2>
+    <div id="car"></div>
+    <div id="marq" role="group" aria-label="Les pièces de la collection"></div>
+    <div id="fBand">
+      <p id="ctx"></p>
+      <div id="fCtas"></div>
+    </div>
+    <div id="maison" hidden></div>
+  </div>
+</section>
+<button id="fClose" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.3" fill="none"/></svg></button>
 
 <div id="cartScrim"></div>
 <aside id="cart" aria-label="Votre sélection">
@@ -74,7 +88,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/Flip.min.js" integrity="sha384-lg3+EgIwmxYq9YD4ix279pdUEasqmOS17fF+2mI/NEg6JHkawYaWYpJ6nKZenPOy" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/Draggable.min.js" integrity="sha384-IJ0us7IOIdtwqJI237hVYv2U3Qt2IL5AkFeroJOnvSYXbNLBxkQ9xQ2sdidcbzTr" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/InertiaPlugin.min.js" integrity="sha384-hyQEhO+HeN2EhyXzCsnqdqptUcD/Mw8xhmmTdECpYOUUNLvSfImrkF05wdz+ncnh" crossorigin="anonymous"></script>
 <script src="data.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
