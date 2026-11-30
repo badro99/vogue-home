@@ -109,7 +109,7 @@ i.sliders::before{left:3px;top:0}i.sliders::after{right:3px;top:7px}
 #focus{--slide:min(40vw,calc(100vh - 300px));position:fixed;left:0;top:0;bottom:0;width:60vw;z-index:30;pointer-events:none;visibility:hidden}
 body.focus #focus{pointer-events:auto;visibility:visible}
 #focus:focus{outline:none}
-#fIn{position:absolute;inset:0;overflow:hidden}
+#fIn{position:absolute;inset:0}
 #fTitle{position:absolute;left:0;top:90px;padding-left:8px;font:400 120px/108px var(--serif);letter-spacing:-.04em;color:var(--green);white-space:nowrap;z-index:2;pointer-events:none}
 #fTitle .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em;margin-bottom:-.12em}
 #fTitle .c{display:inline-block}

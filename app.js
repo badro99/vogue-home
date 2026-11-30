@@ -150,7 +150,8 @@ function bringIntoView(it) {
   if (r.left < 40 || r.right > innerWidth - 40 || r.top < 90 || r.bottom > innerHeight - 90)
     moveTo(drag.x - (r.left + r.width / 2 - innerWidth / 2) / s, drag.y - (r.top + r.height / 2 - innerHeight / 2) / s);
 }
-sec.addEventListener('focusin', e => { const it = e.target.closest('.it'); if (!it || booting || open) return; if (!it._shown) pop([it]); bringIntoView(it); });
+let quietFocus = false;   // focus handed back after closing a panel must not move the field
+sec.addEventListener('focusin', e => { const it = e.target.closest('.it'); if (!it || booting || open || quietFocus) return; if (!it._shown) pop([it]); bringIntoView(it); });
 
 /* ───────── cursor label + proximity swell (desktop pointers only) ───────── */
 const cur = $('#cursor'), curT = $('span', cur);
@@ -311,13 +312,29 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
     if (mode !== 'swap') { gsap.set(UI, { y: 0, opacity: 1, pointerEvents: 'auto' }); body.classList.remove('focus'); shift.classList.remove('aside'); if (!booting) drag.enable(); }
     return;
   }
-  const tl = gsap.timeline({ onComplete: () => { if (!open) { body.classList.remove('focus'); shift.classList.remove('aside'); gsap.set(fIn, { x: 0 }); if (!booting && !isGrid) drag.enable(); } } });
-  tl.to(fClose, { scale: 0, opacity: 0, duration: .3 }, 0).to([marq, ctx], { opacity: 0, duration: .3 }, 0);
-  tl.to(shift, { xPercent: 0, duration: .9, ease: 'power3.inOut' }, .2);
-  tl.to(fIn, { x: -innerWidth * (phone() ? 1 : .6), duration: .9, ease: 'power3.inOut' }, .2);
-  if (src) tl.fromTo(src._img, { scale: 0, opacity: 1 }, { scale: 1, duration: .6, ease: 'back.out(1.7)' }, 1.0);
-  tl.to(UI, { y: 0, opacity: 1, duration: .6, ease: 'cubic.out', pointerEvents: 'auto' }, 1.15);
-  if (src && !isGrid && mode !== 'history') tl.add(() => src.focus({ preventScroll: true }), 1.1);
+  // the exact reverse of opening: the panel folds away, the field slides back the way it came, the piece flies home into its square
+  const cur = o.mates?.length ? $$('.slide img', car)[carIdx] : null, home = o.slug && bySlug[o.slug];
+  if (src && src !== home) gsap.set(src._img, { opacity: 1, scale: 1 });          // the piece first opened goes back quietly if another one is showing
+  const tl = gsap.timeline({ onComplete: () => {
+    if (home) gsap.set(home._img, { opacity: 1, scale: 1 });
+    if (!open) { body.classList.remove('focus'); shift.classList.remove('aside'); gsap.set(fIn, { x: 0 }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
+  tl.to(fClose, { scale: 0, opacity: 0, duration: .3, ease: 'power2.in' }, 0);
+  tl.to($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .35, ease: 'power2.in', stagger: { each: .06, from: 'end' } }, 0);
+  tl.to([marq, ctx, '#maison'], { opacity: 0, duration: .3 }, 0);
+  tl.to($$('.c', fTitle), { yPercent: 110, duration: .5, ease: 'power3.in', stagger: { each: .015, from: 'end' } }, 0);
+  if (cur) tl.to($$('.slide img', car).filter(x => x !== cur), { scale: 0, duration: .3 }, 0);
+  const T = .3;                                                                   // the move starts once the panel has folded
+  tl.to(shift, { xPercent: 0, duration: 1.2, ease: 'expo.inOut' }, T);
+  if (cur && home && !phone()) {                                                  // land where the square will be once the field is back
+    const off = shift.getBoundingClientRect().left, a = objRect(home._img, o.slug), b = objRect(cur, o.slug);
+    gsap.set(home._img, { opacity: 0, scale: 1 });
+    tl.to(cur, { x: a.cx - off - b.cx, y: a.cy - b.cy, scale: a.m / b.m, duration: 1.2, ease: 'expo.inOut' }, T);
+  } else if (cur) {
+    tl.to(cur, { scale: 0, duration: .5, ease: 'power3.in' }, T);
+    if (home) tl.fromTo(home._img, { scale: 0, opacity: 1 }, { scale: 1, duration: .6, ease: 'back.out(1.7)' }, T + .9);
+  }
+  tl.to(UI, { y: 0, opacity: 1, duration: .6, ease: 'cubic.out', pointerEvents: 'auto' }, T + 1.05);
+  if (home && !isGrid && mode !== 'history') tl.add(() => { quietFocus = true; home.focus({ preventScroll: true }); quietFocus = false; }, T + 1.2);
 }
 fClose.onclick = () => closeFocus();
 shift.addEventListener('pointerdown', () => { if (open) closeFocus(); }, true);   // a press on the field closes, like a click outside
