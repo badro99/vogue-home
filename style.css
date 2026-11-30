@@ -3,7 +3,7 @@
 :root{
   --paper:#F4F0E8; --ink:#1C1A16; --green:#0C3C34; --green-2:#14493F; --gold:#B8975A; --muted:#6F675B;
   --line:#A8A296; --card-line:rgba(150,146,136,.9); --hair:rgba(28,26,22,.14);
-  --logo:"Bodoni Moda","Didot","Bodoni 72",serif; --serif:"Geist",system-ui,sans-serif; --sans:"Geist",system-ui,sans-serif;
+  --serif:"Geist",system-ui,sans-serif; --sans:"Geist",system-ui,sans-serif;
   --cell:20vw; --gap:5.5556vw; --pad:10vw;
   --ease:cubic-bezier(.33,1,.68,1);
 }
@@ -40,10 +40,9 @@ body.focus #xp{pointer-events:none}
 /* ───────── chrome ───────── */
 #nav{position:fixed;left:0;right:0;top:0;height:90px;z-index:60;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;padding:28px 15px 0}
 #nav>*{pointer-events:auto}
-.brand{display:flex;align-items:center;gap:11px;color:var(--green);height:35px}
-.brand svg{width:34px;height:34px}
-.brand svg text{font:400 12px var(--logo);fill:currentColor;letter-spacing:.04em}
-.brand span{font:400 15px var(--logo);letter-spacing:.32em}
+.brand{display:block;width:62px;height:62px;color:var(--green);transition:transform .5s cubic-bezier(.34,1.45,.5,1)}   /* the logo's ring and lettering, coloured by the page */
+.brand:hover{transform:scale(1.06)}
+.brand .mark{display:block;width:100%;height:100%;background:currentColor;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat}
 .bag{display:flex;align-items:center;gap:10px;height:35px;font-size:11px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--green)}
 .bag b{min-width:24px;height:24px;padding:0 6px;border:1px solid currentColor;border-radius:12px;display:grid;place-items:center;font-weight:500;font-size:11px;letter-spacing:0}
 .bag.bump b{animation:bump .5s var(--ease)}
@@ -81,6 +80,9 @@ i.sliders::before{left:3px;top:0}i.sliders::after{right:3px;top:7px}
 .sb.dark .t{border-left:1px solid rgba(244,240,232,.16)}
 .sb.light .ic,.sb.light .t{background:var(--paper);border:1px solid var(--line)}
 .sb.light .t{border-left:0}
+.sb.r .t{border-radius:3px 0 0 3px}.sb.r .ic{border-radius:0 3px 3px 0}   /* label first, sign after */
+.sb.r.dark .t{border-left:0;border-right:1px solid rgba(244,240,232,.16)}
+.sb.r.light .t{border:1px solid var(--line);border-right:0}
 
 #bar{position:fixed;left:50%;bottom:18px;translate:-50% 0;z-index:60;display:flex;gap:12px;align-items:center}
 .grp{display:flex;align-items:center;gap:6px}
@@ -106,14 +108,15 @@ i.sliders::before{left:3px;top:0}i.sliders::after{right:3px;top:7px}
 .ui{will-change:transform,opacity}
 
 /* ───────── focus ───────── */
-#focus{--slide:min(28vw,calc(100vh - 300px));--bt:232px;position:fixed;left:0;top:0;bottom:0;width:60vw;z-index:30;pointer-events:none;visibility:hidden}
+#focus{--slide:min(36vw,calc(100vh - var(--bt) - 150px));--bt:232px;position:fixed;left:0;top:0;bottom:0;width:60vw;z-index:30;pointer-events:none;visibility:hidden}
 body.focus #focus{pointer-events:auto;visibility:visible}
 #focus:focus{outline:none}
-#fIn{position:absolute;inset:0}
+#fIn{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;scroll-snap-type:y proximity}
+#fIn::-webkit-scrollbar{display:none}
 #fTitle{position:absolute;left:0;top:112px;padding-left:8px;font:500 104px/100px var(--serif);letter-spacing:-.06em;color:var(--green);white-space:nowrap;z-index:2;pointer-events:none}
 #fTitle .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em;margin-bottom:-.12em}
 #fTitle .c{display:inline-block}
-#car{position:absolute;left:16px;top:0;width:var(--slide);padding-top:calc(var(--bt) + (100vh - var(--bt) - 40px - var(--slide)) / 2);touch-action:pan-y;will-change:transform;pointer-events:none}
+#car{position:absolute;left:calc(50% - var(--slide) / 2);top:0;width:var(--slide);padding-top:calc(var(--bt) + (100vh - var(--bt) - 90px - var(--slide)) / 2);touch-action:pan-y;will-change:transform;pointer-events:none}
 #car.dragging{cursor:grabbing}
 .slide{position:relative;width:var(--slide);height:var(--slide)}
 .slide .sq{position:absolute;left:50%;top:0;height:100%;aspect-ratio:1;translate:-50% 0}
@@ -129,38 +132,37 @@ body.focus #focus{pointer-events:auto;visibility:visible}
 #fCtas{display:flex;gap:12px;overflow:hidden;padding:2px 0;flex:none}
 #ctx{white-space:nowrap}
 @media (min-width:761px) and (max-width:1300px){   /* a narrower panel: the line of text sits above the buttons */
-  #focus{--slide:min(26vw,calc(100vh - 270px));--bt:178px}
+  #focus{--slide:min(32vw,calc(100vh - var(--bt) - 130px));--bt:178px}
   #fTitle{top:106px;font-size:56px;line-height:56px}
   #focus #fKicker{top:76px}
-  #focus #fInfo{bottom:14px}
-  #focus #fInfo .pr{margin-bottom:8px}
-  #focus #fInfo{left:calc(16px + var(--slide) + 32px);right:36px}
-  #focus #fInfo .pr{font-size:32px}
-  #focus #fInfo .ds{font-size:13.5px;margin-bottom:16px}
-  #focus #fInfo .su{margin-bottom:14px}
-  #focus #fInfo dl{margin-bottom:18px}
+  #focus #fInfo{padding:76px 36px 110px 16px}
+  #focus #fInfo .ds{font-size:30px;margin-bottom:40px}
+  #focus #fInfo dd{font-size:16px}
   #fBand{height:auto;flex-wrap:wrap;align-items:flex-end;row-gap:12px;padding:0 15px 18px 16px}
   #ctx{width:100%;padding-left:109px}
   #fCtas{margin-left:auto}
   #marq{bottom:120px}
+  #focus #fBand.prod{height:84px;padding:0 36px 0 16px;flex-wrap:nowrap;align-items:center}
+  .brand{width:52px;height:52px}
 }
 #fKicker{position:absolute;left:16px;top:96px;font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);transition:color .3s}
 #fKicker:hover{color:var(--green)}
-#fInfo{position:absolute;left:calc(16px + var(--slide) + 48px);right:44px;top:var(--bt);bottom:28px;display:flex;flex-direction:column;overflow:auto;scrollbar-width:none}
-#fInfo>:first-child{margin-top:auto}#fInfo>:last-child{margin-bottom:auto}   /* centred, but never pushed up under the title when tall */
-#fInfo .pr{font:500 34px/1 var(--serif);letter-spacing:-.04em;color:var(--green);margin-bottom:12px}
-#fInfo .su{font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:20px}
-#fInfo .ds{font-size:14.5px;line-height:1.6;font-weight:400;color:#3d382f;max-width:420px;margin-bottom:22px}
-#fInfo dl{max-width:420px;margin-bottom:26px}
-#fInfo dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--hair);font-size:13px;font-weight:400}
-#fInfo dl div:last-child{border-bottom:1px solid var(--hair)}
-#fInfo dt{color:var(--muted)}#fInfo dd{text-align:right}
-#fInfo .pc{display:flex;flex-direction:column;gap:10px;max-width:420px}
-#fInfo .pc .sb{display:flex;width:100%;height:44px}
-#fInfo .pc .sb .t{flex:1;justify-content:center;display:flex;border-radius:3px 0 0 3px}
-#fInfo .pc .sb .ic{width:44px;border-radius:0 3px 3px 0}
-#fInfo .pc .sb.dark .t{border-left:0;border-right:1px solid rgba(244,240,232,.16)}
-#fInfo .pc .sb.light .t{border:1px solid var(--line);border-right:0}
+/* first screen: price and line at the left of the band, the two buttons at the right */
+#fBand.prod{right:1px;height:96px;padding:0 43px 0 16px;background:var(--paper);z-index:3}   /* 1px short: the divider line stays whole */
+#fBand.prod #ctx{display:flex;flex-direction:column;gap:7px;width:auto;padding-left:0}
+#ctx .pr{font:500 24px/1 var(--serif);letter-spacing:-.04em;color:var(--green)}
+#ctx .su{font-size:10.5px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+/* second screen: the details, revealed as they scroll in */
+#fInfo{position:absolute;left:0;right:0;top:100vh;min-height:100vh;padding:96px 48px 130px 16px;display:flex;flex-direction:column;scroll-snap-align:start}
+#fInfo .lb{font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:26px}
+#fInfo .ds{font:500 40px/1.12 var(--serif);letter-spacing:-.035em;color:var(--ink);max-width:760px;margin-bottom:56px}
+#fInfo .ds .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em;margin-bottom:-.12em}
+#fInfo .ds .c{display:inline-block}
+#fInfo dl{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
+#fInfo dl div{position:relative;padding:16px 0 26px}
+#fInfo dl div::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--line);transform:scaleX(var(--s,1));transform-origin:0 50%}
+#fInfo dt{font:500 10.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+#fInfo dd{font:500 19px/1.25 var(--serif);letter-spacing:-.025em;color:var(--ink)}
 #fBand[hidden],#fInfo[hidden],#fKicker[hidden]{display:none}
 #fClose{position:fixed;top:calc(50% - 24px);left:calc(60vw - 24px);z-index:40;width:48px;height:48px;border:1px solid var(--ink);background:var(--paper);display:grid;place-items:center;opacity:0;transform:scale(0);pointer-events:none}
 #fClose svg{width:22px;height:22px}
@@ -235,7 +237,7 @@ body.cart-open #toast{bottom:auto;top:22px}
   :root{--cell:50vw;--gap:0px;--pad:0px}
   #sec{padding:84px 0 100px}
   #nav{padding:16px 15px 0;height:70px}
-  .brand span{display:none}
+  .brand{width:44px;height:44px}
   .bag span{display:none}
   .viewBtn{left:auto;right:56px;top:16px;translate:none;height:36px}
   .viewBtn .ic{width:36px;height:36px;border-right:1px solid var(--line);border-radius:4px}
@@ -245,16 +247,20 @@ body.cart-open #toast{bottom:auto;top:22px}
   #fIn{overflow-y:auto;overscroll-behavior:contain}
   #fKicker{position:static;display:inline-block;margin:78px 15px 10px}
   #fTitle{position:relative;top:0;font-size:40px;line-height:40px;padding:0 60px 0 15px;white-space:normal}
-  #car{position:relative;left:0;width:100vw;padding-top:8px}
-  #fInfo{position:static;display:flex;padding:6px 15px 40px;overflow:visible}
-  #fInfo .pc{order:-1;margin:6px 0 24px;max-width:none}
-  #fInfo .pr{order:-2}#fInfo .su{order:-3;margin:0 0 8px}
-  #fInfo .ds,#fInfo dl{max-width:none}
+  #car{position:relative;left:0;width:100vw;padding-top:8px;min-height:calc(100svh - 280px);display:flex;flex-direction:column;justify-content:center}   /* the piece fills the first screen down to the price bar */
+  #fIn{scroll-snap-type:none}
+  #fInfo{position:static;min-height:0;padding:30px 15px 170px}
+  #fInfo .ds{font-size:26px;margin-bottom:34px}
+  #fInfo dl{column-gap:20px}
+  #fInfo dd{font-size:16px}
   .slide{width:100vw;height:86vw}
   #marq{display:none}
   #fBand{position:fixed;height:auto;bottom:0;padding:14px 15px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--hair);background:var(--paper);flex-wrap:wrap;gap:10px}
   #ctx{width:100%;font-size:13px}
   #fCtas{width:100%}#fCtas .sb:first-child{flex:1}#fCtas .sb:first-child .t{flex:1;justify-content:center}
+  #fBand.prod{height:auto;padding:12px 15px calc(12px + env(safe-area-inset-bottom))}
+  #fBand.prod #ctx{flex-direction:row;align-items:baseline;justify-content:space-between;width:100%}
+  #ctx .pr{font-size:20px}
   #fClose{top:24px;left:auto;right:15px;width:40px;height:40px;z-index:70}
   body.focus #nav .bag{opacity:0;pointer-events:none}
   #shift.aside{box-shadow:none}
@@ -270,6 +276,5 @@ body.cart-open #toast{bottom:auto;top:22px}
   #bar{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 20px)}
   .grp.open .pills{max-width:calc(100vw - 20px);overflow-x:auto;scrollbar-width:none}
 }
-@media (min-width:761px) and (max-height:720px){#focus #fInfo .opt{display:none}#focus #fInfo .pc .sb{height:40px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 img.miss{visibility:hidden}

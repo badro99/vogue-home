@@ -210,7 +210,7 @@ function splitTitle(txt) {
   return $$('.c', fTitle);
 }
 const cmTxt = n => String(n).replace('.', ',') + ' cm';
-function setCtx(p) { ctx.innerHTML = `<b>${p.name}</b><em>·</em>${p.angle === 'top' ? '⌀ ' + cmTxt(p.cm) : cmTxt(p.cm)}<em>·</em>${money(p.price)}`; }
+function setCtx(p) { ctx.innerHTML = `<span class="pr">${money(p.price)}</span><span class="su">${p.sub}</span>`; }
 function fadeSlides() {   // only the piece in the window shows; the next one fades in as it slides up
   const h = slideH(), y = gsap.getProperty(car, 'y');
   [...car.children].forEach((sl, i) => { sl.style.opacity = clamp(1 - Math.abs(i * h + y) / (h * .55), 0, 1); });
@@ -239,20 +239,40 @@ function buildCarousel(p) {   // one piece per page: no carousel of the whole co
   return mates;
 }
 const waOrder = p => 'https://wa.me/212661507462?text=' + encodeURIComponent(`Bonjour, je souhaite commander : ${p.name} (${money(p.price)}).`);
-function renderInfo(p) {   // the short product page: price, line, description, the useful details, two ways to buy
+function renderInfo(p) {   // first screen: price, line, two ways to buy. Second screen, on scroll: the words and the details
   const size = p.angle === 'top' ? '⌀ ' + cmTxt(p.cm) : cmTxt(p.cm);
-  fInfo.innerHTML = `<p class="pr">${money(p.price)}</p><p class="su">${p.sub}</p><p class="ds">${p.desc}</p>
-    <dl><div><dt>Taille</dt><dd>${size}</dd></div><div><dt>Livraison</dt><dd>Tanger 20 · Maroc 35 MAD</dd></div>
-    <div class="opt"><dt>Paiement</dt><dd>À la livraison</dd></div><div class="opt"><dt>Emballage</dt><dd>Cadeau, offert</dd></div></dl>
-    <div class="pc"><button class="sb dark" id="addBtn"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="commander sur WhatsApp"></span><span class="ic" aria-hidden="true">→</span></a></div>`;
-  rollAll(fInfo);
-  $('#addBtn').onclick = () => { addToCart(p.slug, 1); flyToBag(); };
+  const btns = wa => `<button class="sb dark r add"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="${wa}"></span><span class="ic" aria-hidden="true">→</span></a>`;
+  setCtx(p);
+  ctas.innerHTML = btns(innerWidth <= 1300 ? 'WhatsApp' : 'commander sur WhatsApp');
+  const rows = [['Taille', size], ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']];
+  fInfo.innerHTML = `<p class="lb">Détails</p><p class="ds">${p.desc.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ')}</p>
+    <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  rollAll(ctas);
+  $$('.add', focusEl).forEach(b => { b.onclick = () => { addToCart(p.slug, 1); flyToBag(); }; });
   fKicker.textContent = C[p.col].name; fKicker.href = '#/c/' + p.col;
   fKicker.onclick = e => {   // closing steps back in history first; the filter waits for that step or Back would erase it
     e.preventDefault(); const pushed = open?.pushed; closeFocus();
     if (pushed) addEventListener('popstate', () => setFilter(p.col), { once: true }); else setFilter(p.col);
   };
+  prepReveal();
 }
+function prepReveal() {   // everything on the second screen waits, hidden, until it scrolls into view
+  gsap.set($('.lb', fInfo), { opacity: 0, y: 24 });
+  gsap.set($$('.ds .c', fInfo), { yPercent: 110 });
+  gsap.set($$('dl div', fInfo), { '--s': 0 });
+  gsap.set($$('dt, dd', fInfo), { opacity: 0, y: 14 });
+}
+function checkReveal() {
+  if (!open || open.maison || open.revealed || !open.ready) return;
+  if (fInfo.getBoundingClientRect().top > innerHeight * .8) return;
+  open.revealed = true;
+  gsap.timeline()
+    .to($('.lb', fInfo), { opacity: 1, y: 0, duration: .6 * D, ease: 'power3.out' }, 0)
+    .to($$('.ds .c', fInfo), { yPercent: 0, duration: 1 * D, ease: 'power4.out', stagger: .018 * D }, .05 * D)
+    .to($$('dl div', fInfo), { '--s': 1, duration: 1.1 * D, ease: 'expo.out', stagger: .09 * D }, .35 * D)
+    .to($$('dt, dd', fInfo), { opacity: 1, y: 0, duration: .7 * D, ease: 'power3.out', stagger: .05 * D }, .45 * D);
+}
+fIn.addEventListener('scroll', checkReveal, { passive: true });
 function ctaHTML(maison) {
   return maison
     ? `<a class="sb dark cta" href="https://wa.me/212661507462" target="_blank" rel="noopener"><span class="t" data-label="nous écrire"></span><span class="ic" aria-hidden="true">→</span></a>`
@@ -267,13 +287,13 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
   const hash = maison ? '#/maison' : '#/p/' + slug;
   if (push && !wasPushed && location.hash !== hash) { history.pushState({ f: 1 }, '', hash); open.pushed = true; }
   else history.replaceState(history.state, '', hash);
-  $('#maison').hidden = !maison; car.hidden = maison; marq.hidden = true; ctx.hidden = true; fInfo.hidden = maison; fKicker.hidden = maison; fBand.hidden = !maison;
+  $('#maison').hidden = !maison; car.hidden = maison; marq.hidden = true; ctx.hidden = maison; fInfo.hidden = maison; fKicker.hidden = maison; fBand.hidden = false; fBand.classList.toggle('prod', !maison);
   if (maison) renderMaison(); else { open.mates = buildCarousel(p); renderInfo(p); }
-  ctas.innerHTML = ctaHTML(maison); rollAll(ctas);
+  if (maison) { ctas.innerHTML = ctaHTML(true); rollAll(ctas); }
   const chars = splitTitle(title);
   body.classList.add('focus'); fitTitle(); document.fonts?.ready.then(() => { if (open) fitTitle(); });   // measure again once the face has loaded
   focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; fClose.inert = false;
-  gsap.set(fIn, { x: 0 }); gsap.set(car, { y: 0 }); carIdx = 0;
+  gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); carIdx = 0;
   if (!maison) goSlide(0, { anim: false });
   gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 }); fIn.scrollTop = 0;
   const tl = focusTl = gsap.timeline();
@@ -290,12 +310,12 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
       tl.fromTo(first, { x: a.cx - b.cx, y: a.cy - b.cy, scale: a.m / b.m }, { x: 0, y: 0, scale: 1, duration: 1.05 * D, ease: 'power4.inOut' }, .1 * D);
     } else tl.fromTo(first, { scale: 0 }, { scale: 1, duration: .6 * D, ease: 'back.out(1.7)' }, .5 * D);
     tl.fromTo(fKicker, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .6 * D, ease: 'power3.out' }, .85 * D);
-    tl.from([...fInfo.children], { y: 26, opacity: 0, duration: .7 * D, ease: 'power3.out', stagger: .08 * D }, 1.15 * D);
+    tl.to(ctx, { opacity: 1, duration: .6 * D, ease: 'power2.out' }, 1.35 * D);
     if (open.mates.length > 1) makeCarDrag();
   } else tl.fromTo('#maison', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .8 * D, ease: 'power3.out' }, .9 * D);
   tl.to(fClose, { scale: 1, opacity: 1, duration: .5 * D, ease: 'back.out(1.7)' }, 1.5 * D);
   tl.from($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .5 * D, stagger: .1 * D }, 1.5 * D);
-  tl.add(() => focusEl.focus({ preventScroll: true }));
+  tl.add(() => { focusEl.focus({ preventScroll: true }); if (open) { open.ready = true; checkReveal(); } });
 }
 function focusOn(slug, { push = true } = {}) {
   const p = P[slug]; if (!p) return;
@@ -330,7 +350,7 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   if (!mode) { if (o.pushed) { ignorePop = true; history.back(); } else history.replaceState(null, '', baseHash()); }
   const src = o.src;
   if (mode === 'swap' || RM) {
-    gsap.set(shift, { xPercent: 0 }); gsap.set(fIn, { x: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 });
+    gsap.set(shift, { xPercent: 0 }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(fClose, { scale: 0, opacity: 0 });
     if (src) gsap.set(src._img, { opacity: 1, scale: 1 });
     if (mode !== 'swap') { gsap.set(UI, { y: 0, opacity: 1, pointerEvents: 'auto' }); body.classList.remove('focus'); shift.classList.remove('aside'); if (!booting) drag.enable(); }
     return;
@@ -340,7 +360,7 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   if (src && src !== home) gsap.set(src._img, { opacity: 1, scale: 1 });          // the piece first opened goes back quietly if another one is showing
   const tl = gsap.timeline({ onComplete: () => {
     if (home) gsap.set(home._img, { opacity: 1, scale: 1 });
-    if (!open) { body.classList.remove('focus'); shift.classList.remove('aside'); gsap.set(fIn, { x: 0 }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
+    if (!open) { body.classList.remove('focus'); shift.classList.remove('aside'); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
   tl.to(fClose, { scale: 0, opacity: 0, duration: .3, ease: 'power2.in' }, 0);
   tl.to($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .35, ease: 'power2.in', stagger: { each: .06, from: 'end' } }, 0);
   tl.to([marq, ctx, '#maison'], { opacity: 0, duration: .3 }, 0);
@@ -349,7 +369,7 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   if (cur) tl.to($$('.slide img', car).filter(x => x !== cur), { scale: 0, duration: .3 }, 0);
   const T = .3;                                                                   // the move starts once the panel has folded
   tl.to(shift, { xPercent: 0, duration: 1.2, ease: 'expo.inOut' }, T);
-  if (cur && home && !phone()) {                                                  // land where the square will be once the field is back
+  if (cur && home && !phone() && fIn.scrollTop < 40) {   // scrolled down to the details, the piece pops home instead                                                  // land where the square will be once the field is back
     const off = shift.getBoundingClientRect().left, a = objRect(home._img, o.slug), b = objRect(cur, o.slug);
     gsap.set(home._img, { opacity: 0, scale: 1 });
     tl.to(cur, { x: a.cx - off - b.cx, y: a.cy - b.cy, scale: a.m / b.m, duration: 1.2, ease: 'expo.inOut' }, T);

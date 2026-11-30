@@ -13,16 +13,17 @@
 <meta property="og:title" content="Vogue Home · L’art de recevoir · Tanger">
 <meta property="og:description" content="Porcelaine, cristal, laiton, bougies. Showroom à Tanger, livraison partout au Maroc.">
 <meta property="og:url" content="https://badro99.github.io/vogue-home/">
-<meta property="og:image" content="https://badro99.github.io/vogue-home/img/og.jpg?v=2">
+<meta property="og:image" content="https://badro99.github.io/vogue-home/img/og.jpg?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "HomeGoodsStore", "name": "Vogue Home", "url": "https://badro99.github.io/vogue-home/", "image": "https://badro99.github.io/vogue-home/img/og.jpg?v=2", "description": "Art de table, verrerie, bougies et décoration. Showroom à Tanger, livraison partout au Maroc.", "telephone": "+212661507462", "priceRange": "MAD", "address": {"@type": "PostalAddress", "streetAddress": "Avenue Youssef Ibn Tachfine, Résidence Chahbae C", "addressLocality": "Tanger", "addressCountry": "MA"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Saturday"], "opens": "10:30", "closes": "20:30"}, {"@type": "OpeningHoursSpecification", "dayOfWeek": "Friday", "opens": "10:30", "closes": "12:30"}, {"@type": "OpeningHoursSpecification", "dayOfWeek": "Friday", "opens": "13:30", "closes": "20:30"}], "sameAs": ["https://www.instagram.com/voguehome_tangier/"]}</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Ccircle cx=%2220%22 cy=%2220%22 r=%2219%22 fill=%22%230C3C34%22/%3E%3Ctext x=%2220%22 y=%2225%22 text-anchor=%22middle%22 font-family=%22serif%22 font-size=%2214%22 fill=%22%23D9BF8A%22%3EVH%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "HomeGoodsStore", "name": "Vogue Home", "url": "https://badro99.github.io/vogue-home/", "image": "https://badro99.github.io/vogue-home/img/og.jpg?v=3", "description": "Art de table, verrerie, bougies et décoration. Showroom à Tanger, livraison partout au Maroc.", "telephone": "+212661507462", "priceRange": "MAD", "address": {"@type": "PostalAddress", "streetAddress": "Avenue Youssef Ibn Tachfine, Résidence Chahbae C", "addressLocality": "Tanger", "addressCountry": "MA"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Saturday"], "opens": "10:30", "closes": "20:30"}, {"@type": "OpeningHoursSpecification", "dayOfWeek": "Friday", "opens": "10:30", "closes": "12:30"}, {"@type": "OpeningHoursSpecification", "dayOfWeek": "Friday", "opens": "13:30", "closes": "20:30"}], "sameAs": ["https://www.instagram.com/voguehome_tangier/"]}</script>
+<link rel="icon" type="image/png" href="img/icon-64.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body class="booting">
 
@@ -42,8 +43,7 @@
 
 <header id="nav">
   <a class="brand" href="#/" aria-label="Vogue Home, accueil">
-    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1"/><text x="20" y="23.6" text-anchor="middle">VH</text></svg>
-    <span>VOGUE HOME</span>
+    <i class="mark" aria-hidden="true"></i>
   </a>
   <button class="bag" id="bagBtn" aria-label="Votre sélection"><span>Sélection</span><b id="bagCount">0</b></button>
 </header>
@@ -75,7 +75,7 @@
 
 <div id="cursor" aria-hidden="true"><svg viewBox="0 0 22 22"><path d="M11 1.3v19.4M1.3 11h19.4" stroke="currentColor" stroke-width="1.6"/></svg><span></span></div>
 
-<!-- focus: one piece opens at the left as a short product page, the field steps aside -->
+<!-- focus: one piece opens at the left: the piece, its price and two buttons; scrolling brings the details -->
 <section id="focus" aria-hidden="true" aria-labelledby="fTitle" tabindex="-1">
   <div id="fIn">
     <a id="fKicker" href="#/"></a>
@@ -83,11 +83,12 @@
     <div id="car"></div>
     <div id="fInfo"></div>
     <div id="marq" role="group" aria-label="Les pièces de la collection"></div>
-    <div id="fBand">
-      <p id="ctx"></p>
-      <div id="fCtas"></div>
-    </div>
     <div id="maison" hidden></div>
+  </div>
+  <!-- the price and the buttons stay at the bottom while the page scrolls -->
+  <div id="fBand">
+    <p id="ctx"></p>
+    <div id="fCtas"></div>
   </div>
 </section>
 <button id="fClose" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.3" fill="none"/></svg></button>
@@ -105,6 +106,6 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/Draggable.min.js" integrity="sha384-IJ0us7IOIdtwqJI237hVYv2U3Qt2IL5AkFeroJOnvSYXbNLBxkQ9xQ2sdidcbzTr" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/InertiaPlugin.min.js" integrity="sha384-hyQEhO+HeN2EhyXzCsnqdqptUcD/Mw8xhmmTdECpYOUUNLvSfImrkF05wdz+ncnh" crossorigin="anonymous"></script>
 <script src="data.js?v=7"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
