@@ -312,6 +312,7 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
     tl.fromTo(fKicker, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .6 * D, ease: 'power3.out' }, .85 * D);
     tl.to(ctx, { opacity: 1, duration: .6 * D, ease: 'power2.out' }, 1.35 * D);
     if (open.mates.length > 1) makeCarDrag();
+    tl.add(() => dispatchEvent(new CustomEvent('vh:open', { detail: { slug } })), 1.05 * D);   // the piece lands: extras may sound it
   } else tl.fromTo('#maison', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .8 * D, ease: 'power3.out' }, .9 * D);
   tl.to(fClose, { scale: 1, opacity: 1, duration: .5 * D, ease: 'back.out(1.7)' }, 1.5 * D);
   tl.from($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .5 * D, stagger: .1 * D }, 1.5 * D);
@@ -530,7 +531,7 @@ let cart = [];
 try { const m = {}; for (const l of JSON.parse(localStorage.getItem('vh2cart') || '[]')) { const q = Math.floor(+l?.q); if (l && P[l.slug] && q > 0) m[l.slug] = Math.min(99, (m[l.slug] || 0) + q); } cart = Object.entries(m).map(([slug, q]) => ({ slug, q })); } catch (e) { cart = []; }
 let zone = 'tanger';
 const saveCart = () => { try { localStorage.setItem('vh2cart', JSON.stringify(cart)); } catch (e) { } };
-function addToCart(slug, q) { const l = cart.find(x => x.slug === slug); if (l) l.q = Math.min(99, l.q + q); else cart.push({ slug, q }); saveCart(); renderCart(); toast(`${P[slug].name} · ajouté à votre sélection`); }
+function addToCart(slug, q) { const l = cart.find(x => x.slug === slug); if (l) l.q = Math.min(99, l.q + q); else cart.push({ slug, q }); saveCart(); renderCart(); toast(`${P[slug].name} · ajouté à votre sélection`); dispatchEvent(new CustomEvent('vh:add', { detail: { slug, q } })); }
 function renderCart() {
   $('#bagCount').textContent = cart.reduce((a, l) => a + l.q, 0);
   const cb = $('#cartBody'), foot = $('#cartFoot');
@@ -567,6 +568,12 @@ addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => {
   if (open && !open.maison) { makeCarDrag(); goSlide(carIdx, { anim: false }); }
   if (open) { gsap.set(shift, { xPercent: phone() ? 100 : 60 }); fitTitle(); }
 }, 150); });
+
+/* ───────── a small handle for extras.js (the showroom clock, sound, the table, the gift finder) ───────── */
+window.VHapp = { P, C, F, money, place, addToCart, toast, focusOn, closeGroups, hideCursor, closeFocus, setGrid, rollAll,
+  get open() { return open; }, get isGrid() { return isGrid; },
+  openMaison() { closeGroups(); if (isGrid) setGrid(false, { quick: true }); openPanel({ title: 'La maison', maison: true }); } };
+dispatchEvent(new Event('vh:ready'));
 
 /* ───────── first load: the whole collection small, then the field comes close ───────── */
 const r0 = parse();
