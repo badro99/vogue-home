@@ -23,7 +23,7 @@ img{display:block;user-select:none;-webkit-user-drag:none}
 #shift.aside{box-shadow:-1px 0 0 0 var(--ink)}
 #xp{position:absolute;left:50%;top:50%;width:calc(100vw + 2px);height:calc(100vh + 2px);translate:-50% -50%;overflow:hidden;touch-action:none;cursor:grab}
 #xp.dragging{cursor:grabbing}
-#sec{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:var(--gap);padding:0 var(--pad);width:max-content}
+#sec{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:var(--gap);padding:118px var(--pad) 150px;width:max-content}
 #sec.ease{transition:transform .6s var(--ease)}
 .col{display:flex;flex-direction:column;gap:var(--gap);width:var(--cell)}
 .col:nth-child(even){margin-top:calc(var(--cell) / 2)}
@@ -106,17 +106,18 @@ i.sliders::before{left:3px;top:0}i.sliders::after{right:3px;top:7px}
 .ui{will-change:transform,opacity}
 
 /* ───────── focus ───────── */
-#focus{position:fixed;left:0;top:0;bottom:0;width:60vw;z-index:30;pointer-events:none;visibility:hidden}
+#focus{--slide:min(40vw,calc(100vh - 300px));position:fixed;left:0;top:0;bottom:0;width:60vw;z-index:30;pointer-events:none;visibility:hidden}
 body.focus #focus{pointer-events:auto;visibility:visible}
+#focus:focus{outline:none}
 #fIn{position:absolute;inset:0;overflow:hidden}
 #fTitle{position:absolute;left:0;top:90px;padding-left:8px;font:400 120px/108px var(--serif);letter-spacing:-.04em;color:var(--green);white-space:nowrap;z-index:2;pointer-events:none}
 #fTitle .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em;margin-bottom:-.12em}
 #fTitle .c{display:inline-block}
-#car{position:absolute;left:50%;top:0;width:40vw;margin-left:-20vw;padding-top:180px;cursor:grab;touch-action:none;will-change:transform}
+#car{position:absolute;left:50%;top:0;width:var(--slide);margin-left:calc(var(--slide) / -2);padding-top:180px;cursor:grab;touch-action:none;will-change:transform}
 #car.dragging{cursor:grabbing}
-.slide{position:relative;width:40vw;height:40vw}
+.slide{position:relative;width:var(--slide);height:var(--slide)}
 .slide img{position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none}
-#marq{position:absolute;left:16px;top:498px;bottom:90px;display:flex;flex-direction:column;gap:12px;overflow:hidden;opacity:0}
+#marq{position:absolute;left:16px;top:max(180px,calc(100vh - 402px));bottom:90px;display:flex;flex-direction:column;gap:12px;overflow:hidden;opacity:0}
 #marq button{flex:none;width:84px;height:84px;border-radius:4px;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;transition:border-color .3s}
 #marq button[aria-current="true"]{border-color:var(--ink)}
 #marq img{max-width:70%;max-height:70%}
@@ -124,7 +125,15 @@ body.focus #focus{pointer-events:auto;visibility:visible}
 #fBand>*{pointer-events:auto}
 #ctx{font-size:13.5px;line-height:18.9px;font-weight:400;letter-spacing:-.02em;opacity:0}
 #ctx b{font-weight:400}#ctx em{font-style:normal;color:var(--muted);margin:0 6px}
-#fCtas{display:flex;gap:12px;overflow:hidden;padding:2px 0}
+#fCtas{display:flex;gap:12px;overflow:hidden;padding:2px 0;flex:none}
+#ctx{white-space:nowrap}
+@media (min-width:761px) and (max-width:1300px){   /* a narrower panel: the line of text sits above the buttons */
+  #focus{--slide:min(40vw,calc(100vh - 330px))}
+  #fBand{height:auto;flex-wrap:wrap;align-items:flex-end;row-gap:12px;padding:0 15px 18px 16px}
+  #ctx{width:100%;padding-left:109px}
+  #fCtas{margin-left:auto}
+  #marq{bottom:120px}
+}
 #fClose{position:fixed;top:calc(50% - 24px);left:calc(60vw - 24px);z-index:40;width:48px;height:48px;border:1px solid var(--ink);background:var(--paper);display:grid;place-items:center;opacity:0;transform:scale(0);pointer-events:none}
 #fClose svg{width:22px;height:22px}
 body.focus #fClose{pointer-events:auto}
@@ -190,6 +199,7 @@ body.cart-open #toast{bottom:auto;top:22px}
 /* ───────── phone ───────── */
 @media (max-width:760px){
   :root{--cell:50vw;--gap:0px;--pad:0px}
+  #sec{padding:84px 0 100px}
   #nav{padding:16px 15px 0;height:70px}
   .brand span{display:none}
   .bag span{display:none}

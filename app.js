@@ -8,7 +8,7 @@ gsap.registerPlugin(Flip, Draggable, InertiaPlugin);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const money = n => n.toLocaleString('fr-FR').replace(/\s/g, ' ') + ' MAD';
+const money = n => n.toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0MAD';
 const P = Object.fromEntries(VH.products.map(p => [p.slug, p]));
 const C = Object.fromEntries(VH.collections.map(c => [c.id, c]));
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -60,7 +60,9 @@ const bySlug = Object.fromEntries(items.map(e => [e.dataset.slug, e]));
 const live = () => items.filter(e => !e.classList.contains('out'));
 function columns() {
   const v = live(), n = v.length;
-  const nc = phone() ? (n >= 18 ? 5 : clamp(Math.round(Math.sqrt(n * .7)), 2, 4)) : (n >= 18 ? 8 : clamp(Math.round(Math.sqrt(n * 1.6)), 2, 6));
+  const target = Math.sqrt(n * (phone() ? .7 : 1.6)), max = phone() ? 8 : 12;   // a full rectangle: every column the same length
+  let nc = clamp(Math.round(target), 1, max), best = Infinity;
+  for (let c = 2; c <= max; c++) if (n % c === 0 && Math.abs(c - target) < best) { best = Math.abs(c - target); nc = c; }
   const cols = [...Array(nc)].map(() => { const d = document.createElement('div'); d.className = 'col'; return d; });
   v.forEach((e, i) => cols[i % nc].appendChild(e));
   sec.replaceChildren(...cols);
@@ -74,12 +76,13 @@ function pop(list, { amount = 0, delay = 0, dur = .5 } = {}) {
   if (!imgs.length) return;
   gsap.to(imgs, { scale: 1, duration: dur * D, ease: 'back.out(1.7)', delay: delay * D, stagger: RM ? 0 : { amount, from: 'random' }, overwrite: 'auto' });
 }
-const io = new IntersectionObserver(es => {
-  if (booting) return;
-  const fresh = es.filter(x => x.isIntersecting && !x.target._shown).map(x => x.target);
+let lastCheck = 0;   // every 120 ms, any piece that has come into view and not appeared yet pops in
+gsap.ticker.add(() => {
+  const now = performance.now(); if (now - lastCheck < 120 || booting || isGrid || zooming) return; lastCheck = now;
+  const fresh = live().filter(e => !e._shown && inView(e, 40));
   if (fresh.length) pop(fresh, { amount: Math.min(.5, fresh.length * .04) });
-}, { rootMargin: '60px' });
-items.forEach(e => io.observe(e));
+});
+function inView(e, m = 0) { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > -m && r.left < innerWidth + m && r.bottom > -m && r.top < innerHeight + m; }
 
 /* ───────── drag (bounded, inertia, eased) · wheel · zoom ───────── */
 const ZOOM = [{ s: .3, d: 335 }, { s: .5, d: 200 }, { s: 1, d: 100 }];
@@ -87,13 +90,13 @@ let level = 2, zooming = false;
 xp.style.translate = 'none'; gsap.set(xp, { xPercent: -50, yPercent: -50, x: 0, y: 0, scale: 1 });   // GSAP owns the centring so zoom can resize the wrapper
 function dims(d) { xp.style.width = `calc(${d}vw + 2px)`; xp.style.height = `calc(${d}vh + 2px)`; }
 function bounds() {
-  const W = xp.offsetWidth, H = xp.offsetHeight, sw = sec.offsetWidth, sh = sec.offsetHeight, v = innerWidth / 10;
-  let minX = W - sw + 50, maxX = -v, minY = H - sh - v, maxY = HOVER ? -v : 0;
+  const W = xp.offsetWidth, H = xp.offsetHeight, sw = sec.offsetWidth, sh = sec.offsetHeight;   // the section's own padding keeps the edge pieces clear of the bars
+  let minX = W - sw, maxX = 0, minY = H - sh, maxY = 0;
   if (minX > maxX) minX = maxX = (W - sw) / 2;
   if (minY > maxY) minY = maxY = (H - sh) / 2;
   return { minX, maxX, minY, maxY };
 }
-const centre = () => ({ x: (xp.offsetWidth - sec.offsetWidth) / 2, y: (xp.offsetHeight - sec.offsetHeight) / 2 - (phone() ? 0 : 50) });
+const centre = () => ({ x: (xp.offsetWidth - sec.offsetWidth) / 2, y: (xp.offsetHeight - sec.offsetHeight) / 2 });
 let B = bounds(), dragEndAt = 0;
 const drag = Draggable.create(sec, {
   type: 'x,y', inertia: true, allowEventDefault: true, dragClickables: true, minimumMovement: 6,
@@ -131,7 +134,7 @@ function zoomStep(dir) {
 }
 function zoomButtons() { $('#zIn').classList.toggle('off', level === 2); $('#zOut').classList.toggle('off', level === 0); $('#zIn').disabled = level === 2; $('#zOut').disabled = level === 0; }
 $('#zIn').onclick = () => zoomStep(1); $('#zOut').onclick = () => zoomStep(-1);
-const visible = () => live().filter(e => { const r = e.getBoundingClientRect(); return r.right > -50 && r.left < innerWidth + 50 && r.bottom > -50 && r.top < innerHeight + 50; });
+const visible = () => live().filter(e => inView(e, 50));
 
 /* keyboard: arrows pan, a focused piece comes into view */
 addEventListener('keydown', e => {
@@ -193,14 +196,23 @@ function splitTitle(txt) {
   return $$('.c', fTitle);
 }
 const cmTxt = n => String(n).replace('.', ',') + ' cm';
-function setCtx(p) { ctx.innerHTML = `<b>${p.name}</b><em>·</em>${p.cmTop ? '⌀ ' + cmTxt(p.cmTop) : cmTxt(p.cm)}<em>·</em>${money(p.price)}`; }
+function setCtx(p) { ctx.innerHTML = `<b>${p.name}</b><em>·</em>${p.angle === 'top' ? '⌀ ' + cmTxt(p.cm) : cmTxt(p.cm)}<em>·</em>${money(p.price)}`; }
+function fadeSlides() {   // only the piece in the window shows; the next one fades in as it slides up
+  const h = slideH(), y = gsap.getProperty(car, 'y');
+  [...car.children].forEach((sl, i) => { sl.style.opacity = clamp(1 - Math.abs(i * h + y) / (h * .55), 0, 1); });
+}
+function fitTitle() {   // the collection name always fits the panel on one line
+  fTitle.style.fontSize = ''; fTitle.style.lineHeight = '';
+  const room = focusEl.clientWidth - 30, w = fTitle.scrollWidth;
+  if (w > room) { const fs = parseFloat(getComputedStyle(fTitle).fontSize) * room / w; fTitle.style.fontSize = fs + 'px'; fTitle.style.lineHeight = (fs * .9) + 'px'; }
+}
 function goSlide(i, { anim = true } = {}) {
   if (!open || open.maison) return;
   const mates = open.mates; carIdx = clamp(i, 0, mates.length - 1);
   const p = P[mates[carIdx]]; open.slug = p.slug; setCtx(p);
   $$('button', marq).forEach((b, j) => b.setAttribute('aria-current', j === carIdx));
   const y = -carIdx * slideH();
-  if (anim && !RM) gsap.to(car, { y, duration: .9, ease: 'power3.out', overwrite: true, onUpdate: () => carDrag?.update() }); else { gsap.set(car, { y }); carDrag?.update(); }
+  if (anim && !RM) gsap.to(car, { y, duration: .9, ease: 'power3.out', overwrite: true, onUpdate: () => { carDrag?.update(); fadeSlides(); } }); else { gsap.set(car, { y }); carDrag?.update(); fadeSlides(); }
   const room = marq.clientHeight, step = 96;
   if (room) gsap.to(marq.children, { y: -Math.max(0, (carIdx + 1) * step - room), duration: .6 * D, ease: 'power3.out' });
   if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
@@ -235,7 +247,7 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
     $('#colBtn').onclick = () => { const col = P[open.slug].col; closeFocus(); setFilter(col); };
   }
   const chars = splitTitle(title);
-  body.classList.add('focus'); focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; fClose.inert = false;
+  body.classList.add('focus'); fitTitle(); focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; fClose.inert = false;
   gsap.set(fIn, { x: 0 }); gsap.set(car, { y: 0 }); carIdx = 0;
   if (!maison) goSlide(0, { anim: false });
   gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 });
@@ -276,6 +288,7 @@ function makeCarDrag() {
   carDrag = Draggable.create(car, { type: 'y', inertia: true, edgeResistance: .9, bounds: { minY: -(n - 1) * h, maxY: 0 },
     snap: v => -clamp(Math.round(-v / h), 0, n - 1) * h,
     onThrowComplete() { goSlide(Math.round(-this.y / h), { anim: false }); },
+    onDrag: fadeSlides, onThrowUpdate: fadeSlides,
     onDragStart() { car.classList.add('dragging'); }, onDragEnd() { car.classList.remove('dragging'); } })[0];
 }
 let wheelLock = 0, wheelAcc = 0;
@@ -375,7 +388,7 @@ function setGrid(on, { quick = false } = {}) {
       gsap.set([$('#filterGrp'), $('#zoom')], { autoAlpha: 1 });
       setBounds(); drag.enable();
       if (quick || RM) { live().forEach(e => e._shown = true); gsap.set(items.map(e => e._img), { scale: 1 }); }
-      // otherwise the pieces pop back in through the IntersectionObserver as the field reappears
+      // otherwise the ticker pops the pieces back in as the field reappears
       done();
     };
     if (quick || RM) back(); else gsap.to('#gridPage', { opacity: 0, duration: .35, onComplete: () => { gsap.set('#gridPage', { opacity: 1 }); back(); } });
@@ -488,7 +501,7 @@ addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => {
   if (phone() !== lastPhone) { lastPhone = phone(); columns(); }
   setBounds(); moveTo(drag.x, drag.y); cards.forEach(c => c.fit());
   if (open && !open.maison) { makeCarDrag(); goSlide(carIdx, { anim: false }); }
-  if (open) gsap.set(shift, { xPercent: phone() ? 100 : 60 });
+  if (open) { gsap.set(shift, { xPercent: phone() ? 100 : 60 }); fitTitle(); }
 }, 150); });
 
 /* ───────── first load: the whole collection small, then the field comes close ───────── */
