@@ -20,6 +20,18 @@ const D = RM ? 0.001 : 1;                                    // duration multipl
 const expoIO = gsap.parseEase('expo.inOut');
 const expoShift = t => expoIO(Math.min(1, Math.max(0, (t * 1.1) - .1) / 1)); // Palmer's focus ease, shifted .1
 history.scrollRestoration = 'manual';
+
+/* a piece whose download fails is hidden (no grey broken frame) and fetched again: 3 tries over ~8 s */
+document.addEventListener('error', e => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement)) return;
+  const n = +(im.dataset.retry || 0), base = (im.getAttribute('src') || '').split('?')[0];
+  im.classList.add('miss');
+  if (n >= 3 || !base) return;
+  im.dataset.retry = n + 1;
+  setTimeout(() => { im.src = base + '?r=' + (n + 1); }, [600, 2000, 5000][n]);
+}, true);
+document.addEventListener('load', e => { if (e.target instanceof HTMLImageElement) e.target.classList.remove('miss'); }, true);
 let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
