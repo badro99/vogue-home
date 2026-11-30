@@ -339,6 +339,8 @@ gGrid.innerHTML = VH.collections.map(c => { const ps = VH.products.filter(p => p
   return `<div class="g-item"><div class="card" data-col="${c.id}" role="group" aria-label="${c.name}"><div class="track">${ps.map(p => `<div class="sl" data-s="${p.slug}"><img alt="${p.name}" src="${F[p.slug].src}" draggable="false"></div>`).join('')}</div>
     <button class="go" data-col="${c.id}"><span class="t" data-label="voir"></span><span class="ic" aria-hidden="true">→</span></button><span class="bar5"><i></i></span><span class="more">Glissez pour voir</span></div>
     <div class="g-info"><b>${c.name}</b><span>${ps.length} pièces</span></div></div>`; }).join('');
+{ const last = VH.collections[VH.collections.length - 1];   // a lone last card gets the rest of its row as a note
+  if (VH.collections.length % 3 === 1 && last.note) gGrid.insertAdjacentHTML('beforeend', `<aside class="g-note"><p class="k">${last.universe}</p><h2>${last.name}</h2><p>${last.note}</p><a class="lk" href="#/c/${last.id}">voir les ${VH.products.filter(p => p.col === last.id).length} pièces <span aria-hidden="true">→</span></a></aside>`); }
 rollAll(gGrid);
 $$('.card .sl img', gGrid).forEach(im => place(im, im.parentElement.dataset.s, .6));
 $$('.g-h .ln', $('#gridPage')).forEach(l => { l.innerHTML = `<span>${l.textContent}</span>`; });
