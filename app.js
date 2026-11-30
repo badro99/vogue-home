@@ -189,7 +189,7 @@ document.addEventListener('click', e => {
 });
 
 /* ───────── focus: the collection opens at the left, the field steps aside 60 % ───────── */
-const focusEl = $('#focus'), fIn = $('#fIn'), car = $('#car'), marq = $('#marq'), ctx = $('#ctx'), ctas = $('#fCtas'), fClose = $('#fClose'), fTitle = $('#fTitle');
+const focusEl = $('#focus'), fIn = $('#fIn'), car = $('#car'), marq = $('#marq'), ctx = $('#ctx'), ctas = $('#fCtas'), fClose = $('#fClose'), fTitle = $('#fTitle'), fInfo = $('#fInfo'), fKicker = $('#fKicker'), fBand = $('#fBand');
 let carDrag = null, carIdx = 0, focusTl = null;
 const slideH = () => car.firstElementChild ? car.firstElementChild.offsetHeight : innerWidth * .4;
 function splitTitle(txt) {
@@ -219,18 +219,32 @@ function goSlide(i, { anim = true } = {}) {
   if (room) gsap.to(marq.children, { y: -Math.max(0, (carIdx + 1) * step - room), duration: .6 * D, ease: 'power3.out' });
   if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
 }
-function buildCarousel(p) {
-  const mates = [p.slug, ...VH.products.filter(q => q.col === p.col && q.slug !== p.slug).map(q => q.slug)];
+function buildCarousel(p) {   // one piece per page: no carousel of the whole collection
+  const mates = [p.slug];
   car.innerHTML = mates.map(s => `<div class="slide" data-s="${s}"><div class="sq"><img alt="${P[s].name}" src="${F[s].src}" draggable="false"></div></div>`).join('');
-  $$('.slide img', car).forEach((im, i) => place(im, mates[i]));
-  marq.innerHTML = mates.map((s, i) => `<button data-i="${i}" aria-label="${P[s].name}"><img src="${F[s].src}" alt=""></button>`).join('');
-  $$('button', marq).forEach(b => b.onclick = () => goSlide(+b.dataset.i));
+  $$('.slide img', car).forEach((im, i) => place(im, mates[i], .8));   // on its own page every piece is shown large; the size is in the details
+  marq.innerHTML = '';
   return mates;
+}
+const waOrder = p => 'https://wa.me/212661507462?text=' + encodeURIComponent(`Bonjour, je souhaite commander : ${p.name} (${money(p.price)}).`);
+function renderInfo(p) {   // the short product page: price, line, description, the useful details, two ways to buy
+  const size = p.angle === 'top' ? '⌀ ' + cmTxt(p.cm) : cmTxt(p.cm);
+  fInfo.innerHTML = `<p class="pr">${money(p.price)}</p><p class="su">${p.sub}</p><p class="ds">${p.desc}</p>
+    <dl><div><dt>Taille</dt><dd>${size}</dd></div><div><dt>Livraison</dt><dd>Tanger 20 · Maroc 35 MAD</dd></div>
+    <div class="opt"><dt>Paiement</dt><dd>À la livraison</dd></div><div class="opt"><dt>Emballage</dt><dd>Cadeau, offert</dd></div></dl>
+    <div class="pc"><button class="sb dark" id="addBtn"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="commander sur WhatsApp"></span><span class="ic" aria-hidden="true">→</span></a></div>`;
+  rollAll(fInfo);
+  $('#addBtn').onclick = () => { addToCart(p.slug, 1); flyToBag(); };
+  fKicker.textContent = C[p.col].name; fKicker.href = '#/c/' + p.col;
+  fKicker.onclick = e => {   // closing steps back in history first; the filter waits for that step or Back would erase it
+    e.preventDefault(); const pushed = open?.pushed; closeFocus();
+    if (pushed) addEventListener('popstate', () => setFilter(p.col), { once: true }); else setFilter(p.col);
+  };
 }
 function ctaHTML(maison) {
   return maison
     ? `<a class="sb dark cta" href="https://wa.me/212661507462" target="_blank" rel="noopener"><span class="t" data-label="nous écrire"></span><span class="ic" aria-hidden="true">→</span></a>`
-    : `<button class="sb light cta" id="colBtn"><span class="t" data-label="toute la collection"></span><span class="ic" aria-hidden="true">→</span></button><button class="sb dark cta" id="addBtn"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button>`;
+    : '';
 }
 function openPanel({ title, slug = null, maison = false, push = true }) {
   const wasPushed = open?.pushed;
@@ -241,18 +255,15 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
   const hash = maison ? '#/maison' : '#/p/' + slug;
   if (push && !wasPushed && location.hash !== hash) { history.pushState({ f: 1 }, '', hash); open.pushed = true; }
   else history.replaceState(history.state, '', hash);
-  $('#maison').hidden = !maison; car.hidden = maison; marq.hidden = maison; ctx.hidden = maison;
-  if (maison) renderMaison(); else open.mates = buildCarousel(p);
+  $('#maison').hidden = !maison; car.hidden = maison; marq.hidden = true; ctx.hidden = true; fInfo.hidden = maison; fKicker.hidden = maison; fBand.hidden = !maison;
+  if (maison) renderMaison(); else { open.mates = buildCarousel(p); renderInfo(p); }
   ctas.innerHTML = ctaHTML(maison); rollAll(ctas);
-  if (!maison) {
-    $('#addBtn').onclick = () => { addToCart(open.slug, 1); flyToBag(); };
-    $('#colBtn').onclick = () => { const col = P[open.slug].col; closeFocus(); setFilter(col); };
-  }
   const chars = splitTitle(title);
-  body.classList.add('focus'); fitTitle(); focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; fClose.inert = false;
+  body.classList.add('focus'); fitTitle(); document.fonts?.ready.then(() => { if (open) fitTitle(); });   // measure again once the face has loaded
+  focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; fClose.inert = false;
   gsap.set(fIn, { x: 0 }); gsap.set(car, { y: 0 }); carIdx = 0;
   if (!maison) goSlide(0, { anim: false });
-  gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 });
+  gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 }); fIn.scrollTop = 0;
   const tl = focusTl = gsap.timeline();
   tl.to(UI, { y: 50, opacity: 0, duration: .5 * D, ease: 'cubic.in', pointerEvents: 'none' }, .1 * D);
   shift.classList.add('aside');
@@ -266,9 +277,9 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
       gsap.set(src._img, { opacity: 0 });
       tl.fromTo(first, { x: a.cx - b.cx, y: a.cy - b.cy, scale: a.m / b.m }, { x: 0, y: 0, scale: 1, duration: 1.05 * D, ease: 'power4.inOut' }, .1 * D);
     } else tl.fromTo(first, { scale: 0 }, { scale: 1, duration: .6 * D, ease: 'back.out(1.7)' }, .5 * D);
-    tl.to(rest, { scale: 1, duration: .5 * D, ease: 'back.out(1.7)', stagger: .06 * D }, 1.5 * D);
-    tl.to([marq, ctx], { opacity: 1, duration: .5 * D }, 1.5 * D);
-    makeCarDrag();
+    tl.fromTo(fKicker, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .6 * D, ease: 'power3.out' }, .85 * D);
+    tl.from([...fInfo.children], { y: 26, opacity: 0, duration: .7 * D, ease: 'power3.out', stagger: .08 * D }, 1.15 * D);
+    if (open.mates.length > 1) makeCarDrag();
   } else tl.fromTo('#maison', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .8 * D, ease: 'power3.out' }, .9 * D);
   tl.to(fClose, { scale: 1, opacity: 1, duration: .5 * D, ease: 'back.out(1.7)' }, 1.5 * D);
   tl.from($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .5 * D, stagger: .1 * D }, 1.5 * D);
@@ -282,7 +293,7 @@ function focusOn(slug, { push = true } = {}) {
   const it = bySlug[slug], r = it.getBoundingClientRect();         // an off-screen piece is brought into the field first
   if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) { sec.classList.remove('ease'); bringIntoView(it); sec.classList.add('ease'); }
   if (!it._shown) { it._shown = true; gsap.set(it._img, { scale: 1 }); }
-  openPanel({ title: C[p.col].name, slug, push });
+  openPanel({ title: p.name, slug, push });
 }
 function makeCarDrag() {
   carDrag?.kill();
@@ -295,7 +306,7 @@ function makeCarDrag() {
 }
 let wheelLock = 0, wheelAcc = 0;
 focusEl.addEventListener('wheel', e => {
-  if (!open || open.maison) return; e.preventDefault();
+  if (!open || open.maison || open.mates.length < 2) return; e.preventDefault();
   wheelAcc += e.deltaY; const now = performance.now();
   if (now < wheelLock || Math.abs(wheelAcc) < 30) return;
   goSlide(carIdx + (wheelAcc > 0 ? 1 : -1)); wheelAcc = 0; wheelLock = now + 650;
@@ -321,6 +332,7 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   tl.to(fClose, { scale: 0, opacity: 0, duration: .3, ease: 'power2.in' }, 0);
   tl.to($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .35, ease: 'power2.in', stagger: { each: .06, from: 'end' } }, 0);
   tl.to([marq, ctx, '#maison'], { opacity: 0, duration: .3 }, 0);
+  tl.to([fKicker, ...fInfo.children], { y: 18, opacity: 0, duration: .35, ease: 'power2.in', stagger: { each: .04, from: 'end' } }, 0);
   tl.to($$('.c', fTitle), { yPercent: 110, duration: .5, ease: 'power3.in', stagger: { each: .015, from: 'end' } }, 0);
   if (cur) tl.to($$('.slide img', car).filter(x => x !== cur), { scale: 0, duration: .3 }, 0);
   const T = .3;                                                                   // the move starts once the panel has folded
