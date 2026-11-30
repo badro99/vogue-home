@@ -30,7 +30,8 @@ catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.i
 const frac = cm => cm <= 30 ? clamp(cm * .0255, .2, .765) : Math.min(.95, .765 + (cm - 30) * .004);
 function place(img, slug, fixed = 0) {     // size a padded field image inside its square box, in % (fixed: same share for every piece)
   const f = F[slug], k = (fixed || frac(f.cm)) * (1 + 2 * (f.pad || 0)), m = Math.max(f.w, f.h);
-  img.style.width = (k * f.w / m * 100) + '%'; img.style.height = (k * f.h / m * 100) + '%';
+  const w = k * f.w / m * 100, h = k * f.h / m * 100;   // centred by left/top, never by a CSS translate (GSAP folds that into its transform and can lose the y half)
+  img.style.width = w + '%'; img.style.height = h + '%'; img.style.left = (100 - w) / 2 + '%'; img.style.top = (100 - h) / 2 + '%';
 }
 const objRect = (img, slug) => { const r = img.getBoundingClientRect(), s = 1 + 2 * (F[slug]?.pad || 0); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, m: Math.max(r.width, r.height) / s }; };
 
@@ -219,7 +220,7 @@ function goSlide(i, { anim = true } = {}) {
 }
 function buildCarousel(p) {
   const mates = [p.slug, ...VH.products.filter(q => q.col === p.col && q.slug !== p.slug).map(q => q.slug)];
-  car.innerHTML = mates.map(s => `<div class="slide" data-s="${s}"><img alt="${P[s].name}" src="${F[s].src}" draggable="false"></div>`).join('');
+  car.innerHTML = mates.map(s => `<div class="slide" data-s="${s}"><div class="sq"><img alt="${P[s].name}" src="${F[s].src}" draggable="false"></div></div>`).join('');
   $$('.slide img', car).forEach((im, i) => place(im, mates[i]));
   marq.innerHTML = mates.map((s, i) => `<button data-i="${i}" aria-label="${P[s].name}"><img src="${F[s].src}" alt=""></button>`).join('');
   $$('button', marq).forEach(b => b.onclick = () => goSlide(+b.dataset.i));
@@ -255,14 +256,14 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
   tl.to(UI, { y: 50, opacity: 0, duration: .5 * D, ease: 'cubic.in', pointerEvents: 'none' }, .1 * D);
   shift.classList.add('aside');
   tl.to(shift, { xPercent: phone() ? 100 : 60, duration: 1.5 * D, ease: expoShift }, 0);
-  tl.from(chars, { yPercent: 110, duration: .9 * D, ease: 'power4.out', stagger: .025 * D }, .5 * D);
+  tl.from(chars, { yPercent: 110, duration: .9 * D, ease: 'power4.out', stagger: .025 * D }, .95 * D);
   if (!maison) {
     const src = open.src, slides = $$('.slide img', car), first = slides[0], rest = slides.slice(1);
     gsap.set(rest, { scale: 0 });
     if (src && !phone() && !RM) {                     // the clicked piece grows from its square into the first slide
       const a = objRect(src._img, slug), b = objRect(first, slug);
       gsap.set(src._img, { opacity: 0 });
-      tl.fromTo(first, { x: a.cx - b.cx, y: a.cy - b.cy, scale: a.m / b.m }, { x: 0, y: 0, scale: 1, duration: 1.2, ease: 'power4.inOut' }, 0);
+      tl.fromTo(first, { x: a.cx - b.cx, y: a.cy - b.cy, scale: a.m / b.m }, { x: 0, y: 0, scale: 1, duration: 1.05 * D, ease: 'power4.inOut' }, .1 * D);
     } else tl.fromTo(first, { scale: 0 }, { scale: 1, duration: .6 * D, ease: 'back.out(1.7)' }, .5 * D);
     tl.to(rest, { scale: 1, duration: .5 * D, ease: 'back.out(1.7)', stagger: .06 * D }, 1.5 * D);
     tl.to([marq, ctx], { opacity: 1, duration: .5 * D }, 1.5 * D);
@@ -312,10 +313,10 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   }
   const tl = gsap.timeline({ onComplete: () => { if (!open) { body.classList.remove('focus'); shift.classList.remove('aside'); gsap.set(fIn, { x: 0 }); if (!booting && !isGrid) drag.enable(); } } });
   tl.to(fClose, { scale: 0, opacity: 0, duration: .3 }, 0).to([marq, ctx], { opacity: 0, duration: .3 }, 0);
-  tl.to(shift, { xPercent: 0, duration: 1.1, ease: 'power3.inOut' }, 0);
-  tl.to(fIn, { x: -innerWidth * (phone() ? 1 : .6), duration: 1.1, ease: 'power3.inOut' }, 0);
-  if (src) tl.fromTo(src._img, { scale: 0, opacity: 1 }, { scale: 1, duration: .6, ease: 'back.out(1.7)' }, .85);
-  tl.to(UI, { y: 0, opacity: 1, duration: .6, ease: 'cubic.out', pointerEvents: 'auto' }, 1.0);
+  tl.to(shift, { xPercent: 0, duration: .9, ease: 'power3.inOut' }, .2);
+  tl.to(fIn, { x: -innerWidth * (phone() ? 1 : .6), duration: .9, ease: 'power3.inOut' }, .2);
+  if (src) tl.fromTo(src._img, { scale: 0, opacity: 1 }, { scale: 1, duration: .6, ease: 'back.out(1.7)' }, 1.0);
+  tl.to(UI, { y: 0, opacity: 1, duration: .6, ease: 'cubic.out', pointerEvents: 'auto' }, 1.15);
   if (src && !isGrid && mode !== 'history') tl.add(() => src.focus({ preventScroll: true }), 1.1);
 }
 fClose.onclick = () => closeFocus();
