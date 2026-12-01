@@ -8,7 +8,7 @@ gsap.registerPlugin(Flip, Draggable, InertiaPlugin);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const money = n => n.toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0MAD';
+const money = n => n == null ? 'Prix sur demande' : n.toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0MAD';
 const P = Object.fromEntries(VH.products.map(p => [p.slug, p]));
 const C = Object.fromEntries(VH.collections.map(c => [c.id, c]));
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,7 +35,7 @@ document.addEventListener('load', e => { if (e.target instanceof HTMLImageElemen
 let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
-try { F = await (await fetch('img/f/index.json?v=6')).json(); }   // versioned with data.js: a cached list without a new piece would break it
+try { F = await (await fetch('img/f/index.json?v=7')).json(); }   // versioned with data.js: a cached list without a new piece would break it
 catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.img; return [p.slug, { src: i.src, w: i.w, h: i.h, pad: 0, cm: p.cmTop || p.cm }]; })); }
 
 /* real size: share of a square box taken by the object's longest side (a 17 cm bowl ≈ 43 %, like Palmer) */
@@ -209,7 +209,6 @@ function splitTitle(txt) {
   fTitle.setAttribute('aria-label', txt);
   return $$('.c', fTitle);
 }
-const cmTxt = n => String(n).replace('.', ',') + ' cm';
 function setCtx(p) { ctx.innerHTML = `<span class="pr">${money(p.price)}</span><span class="su">${p.sub}</span>`; }
 function fadeSlides() {   // only the piece in the window shows; the next one fades in as it slides up
   const h = slideH(), y = gsap.getProperty(car, 'y');
@@ -238,15 +237,15 @@ function buildCarousel(p) {   // one piece per page: no carousel of the whole co
   marq.innerHTML = '';
   return mates;
 }
-const waOrder = p => 'https://wa.me/212661507462?text=' + encodeURIComponent(`Bonjour, je souhaite commander : ${p.name} (${money(p.price)}).`);
+const waOrder = p => 'https://wa.me/212661507462?text=' + encodeURIComponent(p.price == null ? `Bonjour, je souhaite commander : ${p.name}. Quel est son prix ?` : `Bonjour, je souhaite commander : ${p.name} (${money(p.price)}).`);
 function renderInfo(p) {   // first screen: price, line, two ways to buy. Second screen, on scroll: the words and the details
-  const size = p.angle === 'top' ? '⌀ ' + cmTxt(p.cm) : cmTxt(p.cm);
   const btns = wa => `<button class="sb dark r add"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="${wa}"></span><span class="ic" aria-hidden="true">→</span></a>`;
   setCtx(p);
   ctas.innerHTML = btns(innerWidth <= 1300 ? 'WhatsApp' : 'commander sur WhatsApp');
-  const rows = [['Taille', size], ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']].concat(p.ref ? [['Réf.', p.ref]] : []);
+  const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="#/baobab/${p.wall}">voir sur le mur Baobab</a>`]] : []), ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']].concat(p.ref ? [['Réf.', p.ref]] : []);
   fInfo.innerHTML = `${p.more ? `<div class="set"><p class="set-lb">Dans le coffret</p>${[{ ...p.img, label: p.name, cm: p.cm }, ...p.more].map(m => `<figure><img src="${m.src}" alt="${m.label}" loading="lazy" style="aspect-ratio:${m.w}/${m.h};width:calc(min(78%, 520px) * ${(m.cm || p.cm) / p.cm * m.w / Math.max(m.w, m.h)})"><figcaption>${m.label}</figcaption></figure>`).join('')}</div>` : ''}<p class="lb">Détails</p><p class="ds">${p.desc.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ')}</p>
     <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  $$('.to-wall', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('baobab', p.wall), 120); });
   rollAll(ctas);
   $$('.add', focusEl).forEach(b => { b.onclick = () => { addToCart(p.slug, 1); flyToBag(); }; });
   fKicker.textContent = C[p.col].name; fKicker.href = '#/c/' + p.col;
@@ -536,11 +535,11 @@ function renderCart() {
   $('#bagCount').textContent = cart.reduce((a, l) => a + l.q, 0);
   const cb = $('#cartBody'), foot = $('#cartFoot');
   if (!cart.length) { cb.innerHTML = '<p class="empty">Votre sélection est vide.</p>'; foot.innerHTML = ''; return; }
-  cb.innerHTML = cart.map(l => { const p = P[l.slug]; return `<div class="line"><img src="${F[l.slug].src}" alt=""><div><b>${p.name}</b><small>${p.sub}</small><div class="q"><button data-s="${l.slug}" data-d="-1" aria-label="Retirer un">−</button><span>${l.q}</span><button data-s="${l.slug}" data-d="1" aria-label="Ajouter un">+</button></div></div><span>${money(p.price * l.q)}</span></div>`; }).join('');
-  const sub = cart.reduce((a, l) => a + P[l.slug].price * l.q, 0), ship = zone === 'tanger' ? 20 : 35;
+  cb.innerHTML = cart.map(l => { const p = P[l.slug]; return `<div class="line"><img src="${F[l.slug].src}" alt=""><div><b>${p.name}</b><small>${p.sub}</small><div class="q"><button data-s="${l.slug}" data-d="-1" aria-label="Retirer un">−</button><span>${l.q}</span><button data-s="${l.slug}" data-d="1" aria-label="Ajouter un">+</button></div></div><span>${money(p.price == null ? null : p.price * l.q)}</span></div>`; }).join('');
+  const sub = cart.reduce((a, l) => a + (P[l.slug].price || 0) * l.q, 0), ask = cart.some(l => P[l.slug].price == null), ship = zone === 'tanger' ? 20 : 35;
   foot.innerHTML = `<div class="seg"><button data-z="tanger" class="${zone === 'tanger' ? 'on' : ''}">Tanger · 20 MAD</button><button data-z="maroc" class="${zone === 'maroc' ? 'on' : ''}">Autres villes · 35 MAD</button></div>
-    <div class="tot"><span>Sous-total</span><span>${money(sub)}</span></div><div class="tot"><span>Livraison</span><span>${money(ship)}</span></div>
-    <div class="tot big"><span>Total</span><span>${money(sub + ship)}</span></div><button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison"></span><span class="ic" aria-hidden="true">→</span></button>`;
+    <div class="tot"><span>Sous-total</span><span>${money(sub)}${ask ? ' + prix sur demande' : ''}</span></div><div class="tot"><span>Livraison</span><span>${money(ship)}</span></div>
+    <div class="tot big"><span>Total</span><span>${ask ? 'Confirmé sur WhatsApp' : money(sub + ship)}</span></div><button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison"></span><span class="ic" aria-hidden="true">→</span></button>`;
   rollAll(foot);
   $$('[data-d]', cb).forEach(b => b.onclick = () => { const l = cart.find(x => x.slug === b.dataset.s); l.q = Math.min(99, l.q + +b.dataset.d); if (l.q <= 0) cart = cart.filter(x => x !== l); saveCart(); renderCart(); });
   $$('.seg [data-z]', foot).forEach(b => b.onclick = () => { zone = b.dataset.z; renderCart(); });
