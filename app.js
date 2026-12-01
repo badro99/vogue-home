@@ -748,7 +748,9 @@ dispatchEvent(new Event('vh:ready'));
 
 /* ───────── first load: the whole collection small, then the field comes close ───────── */
 const r0 = parse();
-let seen = false; try { seen = sessionStorage.getItem('vhIntro') === '1'; sessionStorage.setItem('vhIntro', '1'); } catch (e) { }
+// the opening plays on every real arrival, a reload included; only Back or Forward into the site skips it (and a test can skip it through sessionStorage vhIntro = 'skip')
+const navType = performance.getEntriesByType?.('navigation')?.[0]?.type;
+let seen = navType === 'back_forward'; try { if (sessionStorage.getItem('vhIntro') === 'skip') seen = true; } catch (e) { }
 if (r0.filter) setFilter(r0.filter, { quick: true });
 updateViewBtn(); zoomButtons();
 const finish = () => { booting = false; body.classList.remove('booting'); drag.enable(); setBounds(); sec.classList.add('ease'); };
