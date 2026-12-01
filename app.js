@@ -10,6 +10,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const money = n => n == null ? 'Prix sur demande' : n.toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0MAD';
 const P = Object.fromEntries(VH.products.map(p => [p.slug, p]));
+const SHOWN = VH.products.filter(p => !p.hide);   // p.hide: a single piece sold inside a set (it lives in the set's « more »), kept for the table builder only
 const C = Object.fromEntries(VH.collections.map(c => [c.id, c]));
 /* a family: the same piece in other colours or sizes, or the pieces of one series. Each keeps its own card, price and line
    in the selection; further down its page come the others (VH.fams names the section), and a tap opens one in place */
@@ -39,7 +40,7 @@ document.addEventListener('load', e => { if (e.target instanceof HTMLImageElemen
 let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
-try { F = await (await fetch('img/f/index.json?v=25')).json(); }   // versioned with data.js: a cached list without a new piece would break it
+try { F = await (await fetch('img/f/index.json?v=26')).json(); }   // versioned with data.js: a cached list without a new piece would break it
 catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.img; return [p.slug, { src: i.src, w: i.w, h: i.h, pad: 0, cm: p.cmTop || p.cm }]; })); }
 
 /* real size: share of a square box taken by the object's longest side (a 17 cm bowl ≈ 43 %, like Palmer) */
@@ -64,7 +65,7 @@ const ORDER = (() => {   // a fresh shuffle on every visit, every collection spr
   // (dealing them like cards left the tail all candles once the small collections ran out: Baobab is a third of the pieces)
   const shuffle = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const keyed = VH.collections.flatMap(c => {
-    const l = shuffle(VH.products.filter(p => p.col === c.id).map(p => p.slug));
+    const l = shuffle(SHOWN.filter(p => p.col === c.id).map(p => p.slug));
     return l.map((s, k) => [s, (k + .15 + Math.random() * .7) / l.length]);   // k-th of n sits near k/n of the field, jittered
   });
   return keyed.sort((a, b) => a[1] - b[1]).map(e => e[0]);
@@ -462,12 +463,12 @@ function renderMaison() {
 
 /* ───────── grid view: a page of collection cards, each a row of its pieces ───────── */
 const gGrid = $('#gGrid');
-gGrid.innerHTML = VH.collections.map(c => { const ps = VH.products.filter(p => p.col === c.id);
+gGrid.innerHTML = VH.collections.map(c => { const ps = SHOWN.filter(p => p.col === c.id);
   return `<div class="g-item"><div class="card" data-col="${c.id}" role="group" aria-label="${c.name}"><div class="track">${ps.map(p => `<div class="sl" data-s="${p.slug}"><img alt="${p.name}" src="${F[p.slug].src}" draggable="false"></div>`).join('')}</div>
     <button class="go" data-col="${c.id}"><span class="t" data-label="voir"></span><span class="ic" aria-hidden="true">→</span></button><span class="bar5"><i></i></span><span class="more">Glissez pour voir</span></div>
     <div class="g-info"><b>${c.name}</b><span>${ps.length} pièces</span></div></div>`; }).join('');
 { const last = VH.collections[VH.collections.length - 1];   // a lone last card gets the rest of its row as a note
-  if (VH.collections.length % 3 === 1 && last.note) gGrid.insertAdjacentHTML('beforeend', `<aside class="g-note"><p class="k">${last.universe}</p><h2>${last.name}</h2><p>${last.note}</p><a class="lk" href="#/c/${last.id}">voir les ${VH.products.filter(p => p.col === last.id).length} pièces <span aria-hidden="true">→</span></a></aside>`); }
+  if (VH.collections.length % 3 === 1 && last.note) gGrid.insertAdjacentHTML('beforeend', `<aside class="g-note"><p class="k">${last.universe}</p><h2>${last.name}</h2><p>${last.note}</p><a class="lk" href="#/c/${last.id}">voir les ${SHOWN.filter(p => p.col === last.id).length} pièces <span aria-hidden="true">→</span></a></aside>`); }
 rollAll(gGrid);
 $$('.card .sl img', gGrid).forEach(im => place(im, im.parentElement.dataset.s, .6));
 $$('.g-h .ln', $('#gridPage')).forEach(l => { l.innerHTML = `<span>${l.textContent}</span>`; });

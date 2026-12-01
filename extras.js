@@ -317,9 +317,9 @@ const ENV = {"open": "img/bon/env-open.webp?v=1", "w": 1600, "h": 1181, "body": 
 const BONS = [500, 1000, 1500];
 function suggest(ans, round = 0) {
   const [lo, hi] = RANGE[ans.budget];
-  const inBudget = Object.values(A.P).filter(p => p.price != null && p.price >= lo && p.price <= hi);
+  const inBudget = Object.values(A.P).filter(p => !p.hide && p.price != null && p.price >= lo && p.price <= hi);
   // few pieces carry a price yet: the ones without one ("prix sur demande") fill in, after those known to fit the budget
-  const pool = inBudget.length >= 3 ? inBudget : inBudget.concat(Object.values(A.P).filter(p => p.price == null));
+  const pool = inBudget.length >= 3 ? inBudget : inBudget.concat(Object.values(A.P).filter(p => !p.hide && p.price == null));
   const seed = s => { let h = 2166136261 ^ round; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
   const score = p => (W8[ans.when][p.col] || 0) + seed(p.slug) * 1.6 + (p.price != null ? 6 : 0);
   const ranked = pool.map(p => [p, score(p)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
