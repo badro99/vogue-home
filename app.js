@@ -11,6 +11,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const money = n => n == null ? 'Prix sur demande' : n.toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0MAD';
 const P = Object.fromEntries(VH.products.map(p => [p.slug, p]));
 const C = Object.fromEntries(VH.collections.map(c => [c.id, c]));
+/* a family: the same piece in other colours or sizes, or the pieces of one series. Each keeps its own card, price and line
+   in the selection; further down its page come the others (VH.fams names the section), and a tap opens one in place */
+const FAMS = VH.fams || {}, FAM = Object.fromEntries(Object.entries(FAMS).map(([k, f]) => [k, (f.ids || []).filter(s => P[s])]));
+const famKind = p => p.fam && FAM[p.fam]?.length > 1 ? FAMS[p.fam].kind : null;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const phone = () => innerWidth <= 760;
@@ -35,7 +39,7 @@ document.addEventListener('load', e => { if (e.target instanceof HTMLImageElemen
 let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
-try { F = await (await fetch('img/f/index.json?v=9')).json(); }   // versioned with data.js: a cached list without a new piece would break it
+try { F = await (await fetch('img/f/index.json?v=10')).json(); }   // versioned with data.js: a cached list without a new piece would break it
 catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.img; return [p.slug, { src: i.src, w: i.w, h: i.h, pad: 0, cm: p.cmTop || p.cm }]; })); }
 
 /* real size: share of a square box taken by the object's longest side (a 17 cm bowl ≈ 43 %, like Palmer) */
@@ -211,6 +215,7 @@ function splitTitle(txt) {
 }
 function setCtx(p) { ctx.innerHTML = `<span class="pr">${money(p.price)}</span><span class="su">${p.sub}</span>`; }
 function fadeSlides() {   // only the piece in the window shows; the next one fades in as it slides up
+  if (phone()) return;
   const h = slideH(), y = gsap.getProperty(car, 'y');
   [...car.children].forEach((sl, i) => { sl.style.opacity = clamp(1 - Math.abs(i * h + y) / (h * .55), 0, 1); });
 }
@@ -223,18 +228,26 @@ function goSlide(i, { anim = true } = {}) {
   if (!open || open.maison) return;
   const mates = open.mates; carIdx = clamp(i, 0, mates.length - 1);
   const p = P[mates[carIdx]]; open.slug = p.slug; setCtx(p);
+  if (open.shown && open.shown !== p.slug) { open.shown = p.slug; renderInfo(p); open.revealed = false; splitTitle(p.name); fitTitle(); }   // another colour: its own name, price and words
   $$('button', marq).forEach((b, j) => b.setAttribute('aria-current', j === carIdx));
+  if (phone()) {   // on a phone the colours swap in place under the thumbnails, nothing slides
+    [...car.children].forEach((sl, j) => { sl.hidden = j !== carIdx; sl.style.opacity = 1; }); gsap.set(car, { y: 0 });
+    if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
+    return;
+  }
   const y = -carIdx * slideH();
   if (anim && !RM) gsap.to(car, { y, duration: .9, ease: 'power3.out', overwrite: true, onUpdate: () => { carDrag?.update(); fadeSlides(); } }); else { gsap.set(car, { y }); carDrag?.update(); fadeSlides(); }
   const room = marq.clientHeight, step = 96;
   if (room) gsap.to(marq.children, { y: -Math.max(0, (carIdx + 1) * step - room), duration: .6 * D, ease: 'power3.out' });
   if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
 }
-function buildCarousel(p) {   // one piece per page: no carousel of the whole collection
-  const mates = [p.slug];
+function buildCarousel(p) {   // one piece per page, or, for a piece in several colours or sizes, all of them like Palmer
+  const mates = famKind(p) === 'var' ? FAM[p.fam] : [p.slug], tall = Math.max(...mates.map(s => P[s].cm));
   car.innerHTML = mates.map(s => `<div class="slide" data-s="${s}"><div class="sq"><img alt="${P[s].name}" src="${F[s].src}" draggable="false"></div></div>`).join('');
-  $$('.slide img', car).forEach((im, i) => place(im, mates[i], .8));   // on its own page every piece is shown large; the size is in the details
-  marq.innerHTML = '';
+  $$('.slide img', car).forEach((im, i) => place(im, mates[i], .8 * P[mates[i]].cm / tall));   // shown large; between sizes the scale stays true
+  marq.innerHTML = mates.length > 1 ? mates.map((s, i) => `<button data-i="${i}" aria-label="${P[s].alt || P[s].name}" title="${P[s].alt || P[s].name}"><img src="${F[s].src}" alt=""></button>`).join('') : '';
+  $$('button', marq).forEach(b => b.onclick = () => goSlide(+b.dataset.i));
+  marq.hidden = mates.length < 2;
   return mates;
 }
 const waOrder = p => 'https://wa.me/212661507462?text=' + encodeURIComponent(p.price == null ? `Bonjour, je souhaite commander : ${p.name}. Quel est son prix ?` : `Bonjour, je souhaite commander : ${p.name} (${money(p.price)}).`);
@@ -246,12 +259,27 @@ function together(p) {   // « Achetés ensemble »: a piece from a table the sh
     <div class="tg-list">${ss.map(s => `<a class="tg-it${s === p.slug ? ' here' : ''}" href="#/p/${s}" data-s="${s}"${s === p.slug ? ' aria-current="true"' : ''}><span class="th"><img alt="" src="${F[s].src}"></span><span class="nm">${P[s].name}</span><span class="pr">${s === p.slug ? 'cette pièce' : money(P[s].price)}</span></a>`).join('')}</div>
     <div class="tg-bt"><button type="button" class="sb dark r tg-add"><span class="t" data-label="ajouter toute la table"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r to-table" href="#/table/${t.id}"><span class="t" data-label="voir la table dressée"></span><span class="ic" aria-hidden="true">→</span></a></div></div>`;
 }
+function switchVar(s) {   // another piece of the family: back to the top, the piece crossfades, title, price and words follow
+  if (!open || open.maison || open.slug === s || !P[s]) return;
+  const p = P[s], t0 = performance.now();
+  const swap = () => {
+    open.shown = s; open.mates = buildCarousel(p); gsap.set(marq, { opacity: 1 }); goSlide(open.mates.indexOf(s), { anim: false }); renderInfo(p); open.revealed = false;
+    if (open.mates.length > 1) makeCarDrag(); else { carDrag?.kill(); carDrag = null; }
+    splitTitle(p.name); fitTitle();
+    if (!RM) gsap.fromTo($('.slide img', car), { opacity: 0, scale: .92 }, { opacity: 1, scale: 1, duration: .6, ease: 'power3.out' });
+  };
+  fIn.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' });
+  (function wait() { if (fIn.scrollTop < 2 || performance.now() - t0 > 900) swap(); else requestAnimationFrame(wait); })();
+}
 function renderInfo(p) {   // first screen: price, line, two ways to buy. Second screen, on scroll: the words and the details
   const btns = wa => `<button class="sb dark r add"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="${wa}"></span><span class="ic" aria-hidden="true">→</span></a>`;
   setCtx(p);
   ctas.innerHTML = btns(innerWidth <= 1300 ? 'WhatsApp' : 'commander sur WhatsApp');
+  const sibs = famKind(p) === 'with' ? FAM[p.fam].filter(s => s !== p.slug) : [], big = Math.max(p.cm, ...sibs.map(s => P[s].cm));
+  const alts = sibs.length ? `<div class="set alts"><p class="set-lb">${FAMS[p.fam].lb}</p>${sibs.map(s => { const m = P[s], i = m.img;
+    return `<figure><button type="button" class="alt" data-s="${s}" aria-label="${m.name}"><img src="${i.src}" alt="" loading="lazy" style="aspect-ratio:${i.w}/${i.h};width:calc(min(64%, 440px) * ${m.cm / big * i.w / Math.max(i.w, i.h)})"></button><figcaption>${m.alt || m.name} · ${money(m.price)}</figcaption></figure>`; }).join('')}</div>` : '';
   const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="#/baobab/${p.wall}">voir sur le mur Baobab</a>`]] : []), ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']].concat(p.ref ? [['Réf.', p.ref]] : []);
-  fInfo.innerHTML = `${p.more ? `<div class="set"><p class="set-lb">Dans le coffret</p>${[{ ...p.img, label: p.name, cm: p.cm }, ...p.more].map(m => `<figure><img src="${m.src}" alt="${m.label}" loading="lazy" style="aspect-ratio:${m.w}/${m.h};width:calc(min(78%, 520px) * ${(m.cm || p.cm) / p.cm * m.w / Math.max(m.w, m.h)})"><figcaption>${m.label}</figcaption></figure>`).join('')}</div>` : ''}<p class="lb">Détails</p><p class="ds">${p.desc.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ')}</p>
+  fInfo.innerHTML = `${p.more ? `<div class="set"><p class="set-lb">Dans le coffret</p>${[{ ...p.img, label: p.name, cm: p.cm }, ...p.more].map(m => `<figure><img src="${m.src}" alt="${m.label}" loading="lazy" style="aspect-ratio:${m.w}/${m.h};width:calc(min(78%, 520px) * ${(m.cm || p.cm) / p.cm * m.w / Math.max(m.w, m.h)})"><figcaption>${m.label}</figcaption></figure>`).join('')}</div>` : ''}<p class="lb">Détails</p><p class="ds">${p.desc.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ')}</p>${alts}
     <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${together(p)}`;
   $$('.tg-it .th img', fInfo).forEach(im => place(im, im.closest('.tg-it').dataset.s, .78));
   $$('.tg-it', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); if (a.dataset.s !== p.slug) focusOn(a.dataset.s); });
@@ -263,6 +291,7 @@ function renderInfo(p) {   // first screen: price, line, two ways to buy. Second
   if ($('.together', fInfo)) rollAll($('.together', fInfo));
   $$('.to-wall', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('baobab', p.wall), 120); });
   $$('.to-table', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('table', p.table), 120); });
+  $$('.alt', fInfo).forEach(b => b.onclick = () => switchVar(b.dataset.s));
   rollAll(ctas);
   $$('.add', focusEl).forEach(b => { b.onclick = () => { addToCart(p.slug, 1); flyToBag(); }; });
   fKicker.textContent = C[p.col].name; fKicker.href = '#/c/' + p.col;
@@ -303,14 +332,14 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
   const hash = maison ? '#/maison' : '#/p/' + slug;
   if (push && !wasPushed && location.hash !== hash) { history.pushState({ f: 1 }, '', hash); open.pushed = true; }
   else history.replaceState(history.state, '', hash);
-  $('#maison').hidden = !maison; car.hidden = maison; marq.hidden = true; ctx.hidden = maison; fInfo.hidden = maison; fKicker.hidden = maison; fBand.hidden = false; fBand.classList.toggle('prod', !maison);
+  $('#maison').hidden = !maison; car.hidden = maison; marq.hidden = true; ctx.hidden = maison; open.shown = slug; fInfo.hidden = maison; fKicker.hidden = maison; fBand.hidden = false; fBand.classList.toggle('prod', !maison);
   if (maison) renderMaison(); else { open.mates = buildCarousel(p); renderInfo(p); }
   if (maison) { ctas.innerHTML = ctaHTML(true); rollAll(ctas); }
   const chars = splitTitle(title);
   body.classList.add('focus'); fitTitle(); document.fonts?.ready.then(() => { if (open) fitTitle(); });   // measure again once the face has loaded
   focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; fClose.inert = false;
   gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); carIdx = 0;
-  if (!maison) goSlide(0, { anim: false });
+  if (!maison) goSlide(Math.max(0, open.mates.indexOf(slug)), { anim: false });
   gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 }); fIn.scrollTop = 0;
   const tl = focusTl = gsap.timeline();
   tl.to(UI, { y: 50, opacity: 0, duration: .5 * D, ease: 'cubic.in', pointerEvents: 'none' }, .1 * D);
@@ -318,15 +347,14 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
   tl.to(shift, { xPercent: phone() ? 100 : 60, duration: 1.5 * D, ease: expoShift }, 0);
   tl.from(chars, { yPercent: 110, duration: .9 * D, ease: 'power4.out', stagger: .025 * D }, .95 * D);
   if (!maison) {
-    const src = open.src, slides = $$('.slide img', car), first = slides[0], rest = slides.slice(1);
-    gsap.set(rest, { scale: 0 });
+    const src = open.src, first = $$('.slide img', car)[carIdx];   // the other colours wait at full size, out of the window
     if (src && !phone() && !RM) {                     // the clicked piece grows from its square into the first slide
       const a = objRect(src._img, slug), b = objRect(first, slug);
       gsap.set(src._img, { opacity: 0 });
       tl.fromTo(first, { x: a.cx - b.cx, y: a.cy - b.cy, scale: a.m / b.m }, { x: 0, y: 0, scale: 1, duration: 1.05 * D, ease: 'power4.inOut' }, .1 * D);
     } else tl.fromTo(first, { scale: 0 }, { scale: 1, duration: .6 * D, ease: 'back.out(1.7)' }, .5 * D);
     tl.fromTo(fKicker, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .6 * D, ease: 'power3.out' }, .85 * D);
-    tl.to(ctx, { opacity: 1, duration: .6 * D, ease: 'power2.out' }, 1.35 * D);
+    tl.to([ctx, marq], { opacity: 1, duration: .6 * D, ease: 'power2.out' }, 1.35 * D);
     if (open.mates.length > 1) makeCarDrag();
     tl.add(() => dispatchEvent(new CustomEvent('vh:open', { detail: { slug } })), 1.05 * D);   // the piece lands: extras may sound it
   } else tl.fromTo('#maison', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .8 * D, ease: 'power3.out' }, .9 * D);
@@ -345,7 +373,8 @@ function focusOn(slug, { push = true } = {}) {
   openPanel({ title: p.name, slug, push });
 }
 function makeCarDrag() {
-  carDrag?.kill();
+  carDrag?.kill(); carDrag = null;
+  if (phone()) return;
   const n = open.mates.length, h = slideH();
   carDrag = Draggable.create(car, { type: 'y', inertia: true, edgeResistance: .9, bounds: { minY: -(n - 1) * h, maxY: 0 },
     snap: v => -clamp(Math.round(-v / h), 0, n - 1) * h,
@@ -355,7 +384,9 @@ function makeCarDrag() {
 }
 let wheelLock = 0, wheelAcc = 0;
 focusEl.addEventListener('wheel', e => {
-  if (!open || open.maison || open.mates.length < 2) return; e.preventDefault();
+  if (!open || open.maison || open.mates.length < 2 || phone() || fIn.scrollTop > 2) return;
+  if ((e.deltaY > 0 && carIdx === open.mates.length - 1) || (e.deltaY < 0 && carIdx === 0)) return;
+  e.preventDefault();
   wheelAcc += e.deltaY; const now = performance.now();
   if (now < wheelLock || Math.abs(wheelAcc) < 30) return;
   goSlide(carIdx + (wheelAcc > 0 ? 1 : -1)); wheelAcc = 0; wheelLock = now + 650;
