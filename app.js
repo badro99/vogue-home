@@ -490,13 +490,14 @@ const cards = $$('.card', gGrid).map(card => {
 });
 // a card is a collection: clicking it (or « voir ») opens that collection, its pieces alone on the field; Back returns to the grid
 function openFromCard(card) { openCollection(card.dataset.col); }
-function openCollection(id) { hideCursor(); if (location.hash !== '#/c/' + id) history.pushState(null, '', '#/c/' + id); setFilter(id); }
+function openCollection(id) { hideCursor(); if (location.hash !== '#/c/' + id) history.pushState(null, '', '#/c/' + id); if (id === filter && isGrid) setGrid(false); else setFilter(id); }
 $$('.card .go', gGrid).forEach(b => b.onclick = e => { e.stopPropagation(); openFromCard(b.closest('.card')); });
 const gio = new IntersectionObserver(es => es.forEach(x => { if (!x.isIntersecting || x.target._in) return; x.target._in = true;
   gsap.to($$('.sl img', x.target), { scale: 1, duration: .8 * D, ease: 'back.out(1.7)', stagger: .1 * D, delay: .1 * D });
   gsap.to(x.target, { borderColor: 'rgba(150,146,136,.9)', duration: 1 * D, delay: .5 * D }); }), { threshold: .15 });
 function setGrid(on, { quick = false } = {}) {
   if (on === isGrid) return;
+  if (on && filter) setFilter(null, { quick: true });   // the grid shows every collection: a collection left open would make its own card a no-op
   isGrid = on; closeGroups(); hideCursor(); const vb = $('#viewBtn'); vb.disabled = true;
   const done = () => { vb.disabled = false; updateViewBtn(); syncHash(); };
   if (on) {
