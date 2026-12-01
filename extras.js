@@ -328,10 +328,10 @@ const QS = [
   { q: 'Quel budget ?', k: 'budget', o: [['500', 'Moins de 500 MAD'], ['1000', '500 à 1 000 MAD'], ['2500', '1 000 à 2 500 MAD'], ['bon', 'Un bon d’achat']] },
 ];
 const W8 = {   // which collections suit each occasion; a little chance on top so two visits don't give the same three
-  mariage: { service: 3, assiettes: 3, couverts: 2, verrerie: 2, tasses: 1 },
-  omra: { tasses: 3, deco: 2, service: 2 },
-  anniv: { deco: 3, verrerie: 2, tasses: 2 },
-  maison: { deco: 3, service: 2, verrerie: 2, assiettes: 1 },
+  mariage: { service: 3, plateaux: 3, coupes: 3, assiettes: 3, couverts: 2, verrerie: 2, linge: 2, tasses: 1, theieres: 1 },
+  omra: { tasses: 3, theieres: 3, plateaux: 2, deco: 2, parfums: 2, service: 1 },
+  anniv: { deco: 3, vases: 3, lumiere: 2, verrerie: 2, tasses: 2, parfums: 2, boites: 1 },
+  maison: { vases: 3, deco: 3, lumiere: 2, boites: 2, plateaux: 2, service: 2, verrerie: 2, assiettes: 1 },
 };
 const RANGE = { 500: [0, 500], 1000: [500, 1000], 2500: [1000, 2500] };
 const WHEN_TXT = { mariage: 'pour un mariage', omra: 'pour un retour de la Omra', anniv: 'pour un anniversaire', maison: 'pour une crémaillère' };
