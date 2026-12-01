@@ -325,9 +325,10 @@ body.cart-open #toast{bottom:auto;top:22px}
   #car:has(+ #marq:not([hidden])){min-height:calc(100svh - 362px)}   /* leave the colours room above the price bar */
   #fBand{position:fixed;height:auto;bottom:0;padding:14px 15px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--hair);background:var(--paper);flex-wrap:wrap;gap:10px}
   #ctx{width:100%;font-size:13px}
-  #fCtas{width:100%}#fCtas .sb:first-child{flex:1}#fCtas .sb:first-child .t{flex:1;justify-content:center}
+  #fCtas{width:100%}#fCtas .sb{flex:1 1 0;min-width:0;padding:0 18px;justify-content:center}#fCtas .sb .t{flex:1;justify-content:center}   /* two equal halves, both whole on a phone */
   #fBand.prod{height:auto;padding:12px 15px calc(12px + env(safe-area-inset-bottom))}
-  #fBand.prod #ctx{flex-direction:row;align-items:baseline;justify-content:space-between;width:100%}
+  #fBand.prod #ctx{flex-direction:row;align-items:baseline;justify-content:space-between;gap:14px;width:100%;white-space:nowrap}
+  #fBand.prod #ctx .pr{flex:none}#fBand.prod #ctx .su{min-width:0;overflow:hidden;text-overflow:ellipsis}
   #ctx .pr{font-size:20px}
   #fClose{top:24px;left:auto;right:15px;width:40px;height:40px;z-index:70}
   body.focus #nav .bag{opacity:0;pointer-events:none}

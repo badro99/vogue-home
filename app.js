@@ -325,7 +325,7 @@ function switchVar(s) {   // another piece of the family: back to the top, the p
   (function wait() { if (fIn.scrollTop < 2 || performance.now() - t0 > 900) swap(); else requestAnimationFrame(wait); })();
 }
 function renderInfo(p) {   // first screen: price, line, two ways to buy. Second screen, on scroll: the words and the details
-  const btns = wa => `<button class="sb dark r add"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="${wa}"></span><span class="ic" aria-hidden="true">→</span></a>`;
+  const btns = wa => `<button class="sb dark r add" aria-label="Ajouter à la sélection"><span class="t" data-label="${innerWidth <= 480 ? 'ajouter' : 'ajouter à la sélection'}"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="${wa}"></span><span class="ic" aria-hidden="true">→</span></a>`;
   setCtx(p);
   ctas.innerHTML = btns(innerWidth <= 1300 ? 'WhatsApp' : 'commander sur WhatsApp');
   const sibs = famKind(p) === 'with' ? FAM[p.fam].filter(s => s !== p.slug) : [], big = Math.max(p.cm, ...sibs.map(s => P[s].cm));
