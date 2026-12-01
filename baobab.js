@@ -1,7 +1,8 @@
 /* Vogue Home · « Le mur Baobab »
    The shop's Baobab wall, as it stands in the showroom: three marble arches, four lit shelves each, the candles where they sit.
-   The wall comes on arch by arch; a shelf opens its family in the product sheet. Geometry lives in img/baobab/wall.json
-   (fractions of the wall photograph), the shelves are products of the « baobab » collection (p.wall = 'l1' … 'r4').
+   The wall comes on arch by arch; every candle on it is its own product and opens its own sheet. Geometry lives in
+   img/baobab/wall.json (fractions of the wall photograph); a shelf holds the « baobab » products whose p.wall names it
+   ('l1' … 'r4'), left to right in catalogue order, each scaled by its cm against the tallest on the shelf.
    Registered as an overlay for extras.js (window.VHov.baobab). */
 (() => {
 'use strict';
@@ -10,14 +11,14 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ARCH = ['Arche de gauche', 'Arche du milieu', 'Arche de droite'];
 const SHELF = ['étagère du haut', 'deuxième étagère', 'troisième étagère', 'étagère du bas'];
 let GEO = null;
-const geo = () => GEO || (GEO = fetch('img/baobab/wall.json?v=1').then(r => r.json()));
+const geo = () => GEO || (GEO = fetch('img/baobab/wall.json?v=4').then(r => r.json()));
 const pct = v => (v * 100).toFixed(3) + '%';
 const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
 
 (window.VHov = window.VHov || {}).baobab = ({ frame, splitWords, A, close, focusShelf }) => {
   const el = frame('baobab', 'Le mur Baobab');
   const ps = Object.values(A.P).filter(p => p.wall);
-  const byWall = Object.fromEntries(ps.map(p => [p.wall, p]));
+  const byWall = {}; ps.forEach(p => (byWall[p.wall] = byWall[p.wall] || []).push(p));
   el.insertAdjacentHTML('beforeend', `<div class="bb">
     <header class="bb-h"><p class="k">Baobab Collection</p><h2 class="q">Le mur Baobab</h2>
       <p class="bb-l">Trois arches, douze étagères. Choisissez la vôtre.</p></header>
@@ -35,30 +36,37 @@ const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
     wall.innerHTML = `<img class="bb-base" src="${G.src}" alt="" draggable="false">` +
       G.arches.map((a, i) => `<img class="bb-lit" data-a="${i}" src="${G.src}" alt="" draggable="false" style="clip-path:inset(0 ${pct(1 - a.x1)} 0 ${pct(a.x0)})">
         <span class="bb-snap" style="left:${pct(a.x0)};width:${pct(a.x1 - a.x0)}"></span>`).join('') +
-      `<span class="bb-word" style="left:${pct(G.word[0])};top:${pct(G.word[1])}">Baobab</span>` +
+      `<p class="bb-sign" style="left:${pct(G.sign[0])};top:${pct(G.sign[1])}" aria-hidden="true"><b>Baobab</b><span>Collection</span></p>` +
       G.arches.map((a, i) => a.shelves.map((y, j) => {
-        const id = 'lmr'[i] + (j + 1), p = byWall[id]; if (!p) return '';
+        const id = 'lmr'[i] + (j + 1), row = byWall[id]; if (!row) return '';
         const top = j ? a.shelves[j - 1] + G.thick : a.top;                 // the space above this shelf
         const ix0 = a.x0 + a.inset, ix1 = a.x1 - a.inset;
-        return `<button class="bb-shelf" data-id="${id}" data-a="${i}" style="left:${pct(ix0)};width:${pct(ix1 - ix0)};top:${pct(top)};height:${pct(y - top)}" aria-label="${p.name}, ${where(id)}">
-          <img class="bb-grp" src="${p.img.src}" alt="" draggable="false">
-          <i class="bb-led" style="--y:${pct(G.thick / (y - top))}"></i></button>`;
+        // one row of pieces, bottom-aligned: the tallest takes H of the shelf height, the row stays inside 94 % of its width
+        const ar = (ix1 - ix0) * G.w / ((y - top) * G.h), tall = Math.max(...row.map(p => p.cm)), gap = .05;
+        const ent = row.map(p => ({ p, rel: p.cm / tall, w: p.img.w, h: p.img.h }));
+        const H = Math.min(.88, .94 * ar / (ent.reduce((s, e) => s + e.rel * e.w / e.h, 0) + gap * (ent.length - 1)));
+        const sz = e => `height:${(e.rel * H * 100).toFixed(2)}%;aspect-ratio:${e.w}/${e.h}`;
+        return `<div class="bb-shelf" data-id="${id}" data-a="${i}" style="left:${pct(ix0)};width:${pct(ix1 - ix0)};top:${pct(top)};height:${pct(y - top)}">
+          <div class="bb-row" style="gap:${(gap * H / ar * 100).toFixed(2)}%">${ent.map(e =>
+            `<button class="bb-pc" data-slug="${e.p.slug}" style="${sz(e)}" aria-label="${e.p.name}, ${where(id)}"><img class="bb-grp" src="${e.p.img.src}" alt="" draggable="false"></button>`).join('')}</div>
+          <i class="bb-led" style="--y:${pct(G.thick / (y - top))}"></i></div>`;
       }).join('')).join('');
-    const shelves = $$('.bb-shelf', wall);
-    const say = b => { if (!b) { cap.classList.remove('on'); return; } const p = byWall[b.dataset.id]; $('b', cap).textContent = p.name; $('span', cap).textContent = where(b.dataset.id); cap.classList.add('on'); };
-    const hot = b => {
-      shelves.forEach(s => s.classList.toggle('dim', !!b && s !== b));
-      shelves.forEach(s => s.classList.toggle('on', s === b));
+    const shelves = $$('.bb-shelf', wall), pieces = $$('.bb-pc', wall);
+    const say = b => { if (!b) { cap.classList.remove('on'); return; } $('b', cap).textContent = A.P[b.dataset.slug].name; $('span', cap).textContent = where(b.closest('.bb-shelf').dataset.id); cap.classList.add('on'); };
+    const hot = b => {   // one candle: it rises, its shelf glows, the rest of the wall steps back
+      const sh = b?.closest('.bb-shelf');
+      shelves.forEach(s => { s.classList.toggle('dim', !!b && s !== sh); s.classList.toggle('on', s === sh); });
+      pieces.forEach(x => { x.classList.toggle('on', x === b); x.classList.toggle('dim', !!b && x !== b && x.closest('.bb-shelf') === sh); });
       say(b);
     };
-    shelves.forEach(b => {
+    pieces.forEach(b => {
       b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hot(b); });
       b.addEventListener('focus', () => hot(b));
       b.addEventListener('blur', () => hot(null));
-      b.onclick = () => { const p = byWall[b.dataset.id]; close(() => A.focusOn(p.slug)); };
+      b.onclick = () => close(() => A.focusOn(b.dataset.slug));
     });
     wall.addEventListener('pointerleave', () => hot(null));
-    return { G, shelves, hot };
+    return { G, shelves, pieces, hot };
   });
 
   // phone: one arch per screen; the pager follows, and an arch lights as it arrives
@@ -82,7 +90,7 @@ const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
   }
 
   el._enter = async (shelf) => {
-    const { shelves, hot } = await ready;
+    const { shelves, pieces, hot } = await ready;
     const one = scroller.scrollWidth > scroller.clientWidth + 4;   // phone: arches in a row you swipe
     gsap.set($$('.bb-lit', wall), { opacity: 0 });
     gsap.set($$('.bb-grp', wall), { opacity: RM ? 1 : .85, y: RM ? 0 : 12 }); gsap.set(shelves, { filter: RM ? 'none' : 'brightness(.62)' });
@@ -90,9 +98,11 @@ const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
       gsap.from(splitWords($('.q', el)), { yPercent: 110, duration: .8, ease: 'power4.out', stagger: .04, delay: .3 });
       gsap.from($$('.bb-l, .bb-foot', el), { opacity: 0, y: 14, duration: .7, stagger: .1, delay: .5 });
     }
-    const target = shelf && shelves.find(s => s.dataset.id === shelf);
+    // a candle's slug, or a shelf id from an older link (its first candle)
+    const oldShelf = shelf && shelves.find(s => s.dataset.id === shelf);
+    const target = shelf ? pieces.find(b => b.dataset.slug === shelf) || (oldShelf && $('.bb-pc', oldShelf)) || null : null;
     if (one) {
-      const i = target ? +target.dataset.a : 0;
+      const i = target ? +target.closest('.bb-shelf').dataset.a : 0;
       scroller.scrollLeft = i / 2 * (scroller.scrollWidth - scroller.clientWidth);
       pager.forEach((p, k) => p.classList.toggle('on', k === i));
       light(i, .9);

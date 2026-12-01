@@ -39,7 +39,7 @@ document.addEventListener('load', e => { if (e.target instanceof HTMLImageElemen
 let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
-try { F = await (await fetch('img/f/index.json?v=11')).json(); }   // versioned with data.js: a cached list without a new piece would break it
+try { F = await (await fetch('img/f/index.json?v=12')).json(); }   // versioned with data.js: a cached list without a new piece would break it
 catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.img; return [p.slug, { src: i.src, w: i.w, h: i.h, pad: 0, cm: p.cmTop || p.cm }]; })); }
 
 /* real size: share of a square box taken by the object's longest side (a 17 cm bowl ≈ 43 %, like Palmer) */
@@ -79,7 +79,8 @@ function columns() {
   const v = live(), n = v.length;
   const target = Math.sqrt(n * (phone() ? .7 : 1.6)), max = phone() ? 8 : 12;   // a full rectangle: every column the same length
   let nc = clamp(Math.round(target), 1, max), best = Infinity;
-  for (let c = 2; c <= max; c++) if (n % c === 0 && Math.abs(c - target) < best) { best = Math.abs(c - target); nc = c; }
+  // an exact divisor only when it is near the target: 106 pieces = 2 × 53 would otherwise put the whole field in 2 columns
+  for (let c = Math.max(2, nc - 3); c <= Math.min(max, nc + 3); c++) if (n % c === 0 && Math.abs(c - target) < best) { best = Math.abs(c - target); nc = c; }
   const cols = [...Array(nc)].map(() => { const d = document.createElement('div'); d.className = 'col'; return d; });
   v.forEach((e, i) => cols[i % nc].appendChild(e));
   sec.replaceChildren(...cols);
@@ -278,7 +279,7 @@ function renderInfo(p) {   // first screen: price, line, two ways to buy. Second
   const sibs = famKind(p) === 'with' ? FAM[p.fam].filter(s => s !== p.slug) : [], big = Math.max(p.cm, ...sibs.map(s => P[s].cm));
   const alts = sibs.length ? `<div class="set alts"><p class="set-lb">${FAMS[p.fam].lb}</p>${sibs.map(s => { const m = P[s], i = m.img;
     return `<figure><button type="button" class="alt" data-s="${s}" aria-label="${m.name}"><img src="${i.src}" alt="" loading="lazy" style="aspect-ratio:${i.w}/${i.h};width:calc(min(64%, 440px) * ${m.cm / big * i.w / Math.max(i.w, i.h)})"></button><figcaption>${m.alt || m.name} · ${money(m.price)}</figcaption></figure>`; }).join('')}</div>` : '';
-  const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="#/baobab/${p.wall}">voir sur le mur Baobab</a>`]] : []), ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']].concat(p.ref ? [['Réf.', p.ref]] : []);
+  const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="#/baobab/${p.slug}">voir sur le mur Baobab</a>`]] : []), ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']].concat(p.ref ? [['Réf.', p.ref]] : []);
   fInfo.innerHTML = `${p.more ? `<div class="set"><p class="set-lb">Dans le coffret</p>${[{ ...p.img, label: p.name, cm: p.cm }, ...p.more].map(m => `<figure><img src="${m.src}" alt="${m.label}" loading="lazy" style="aspect-ratio:${m.w}/${m.h};width:calc(min(78%, 520px) * ${(m.cm || p.cm) / p.cm * m.w / Math.max(m.w, m.h)})"><figcaption>${m.label}</figcaption></figure>`).join('')}</div>` : ''}<p class="lb">Détails</p><p class="ds">${p.desc.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ')}</p>${alts}
     <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${together(p)}`;
   $$('.tg-it .th img', fInfo).forEach(im => place(im, im.closest('.tg-it').dataset.s, .78));
@@ -289,7 +290,7 @@ function renderInfo(p) {   // first screen: price, line, two ways to buy. Second
     toast(`${t.name} · ajoutée à votre sélection`); flyToBag();
   });
   if ($('.together', fInfo)) rollAll($('.together', fInfo));
-  $$('.to-wall', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('baobab', p.wall), 120); });
+  $$('.to-wall', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('baobab', p.slug), 120); });
   $$('.to-table', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('table', p.table), 120); });
   $$('.alt', fInfo).forEach(b => b.onclick = () => switchVar(b.dataset.s));
   rollAll(ctas);
