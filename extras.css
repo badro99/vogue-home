@@ -17,7 +17,7 @@
 .ov-x:hover{background:var(--green);color:var(--paper);border-color:var(--green)}
 .ov-x svg{width:20px;height:20px}
 .ov .k{font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
-.ov .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em;margin-bottom:-.12em}
+.ov .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.22em 0 .12em;margin:-.22em 0 -.12em}
 .ov .w>.c{display:inline-block}
 body.ov-open #bar,body.ov-open .viewBtn{visibility:hidden}
 

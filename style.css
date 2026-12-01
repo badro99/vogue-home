@@ -133,7 +133,7 @@ body.focus #focus{pointer-events:auto;visibility:visible}
 #fIn{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;scroll-snap-type:y proximity}
 #fIn::-webkit-scrollbar{display:none}
 #fTitle{position:absolute;left:0;top:112px;padding-left:8px;font:500 104px/100px var(--serif);letter-spacing:-.06em;color:var(--green);white-space:nowrap;z-index:2;pointer-events:none}
-#fTitle .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em;margin-bottom:-.12em}
+#fTitle .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.22em 0 .12em;margin:-.22em 0 -.12em}
 #fTitle .c{display:inline-block}
 #car{position:absolute;left:calc(50% - var(--slide) / 2);top:0;width:var(--slide);padding-top:calc(var(--bt) + (100vh - var(--bt) - 90px - var(--slide)) / 2);touch-action:pan-y;will-change:transform;pointer-events:none}
 #car.dragging{cursor:grabbing}
@@ -185,7 +185,7 @@ body.focus #focus{pointer-events:auto;visibility:visible}
 #fInfo .alts figure:hover figcaption{color:var(--ink)}
 #fInfo .lb{font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:26px}
 #fInfo .ds{font:500 40px/1.12 var(--serif);letter-spacing:-.035em;color:var(--ink);max-width:760px;margin-bottom:56px}
-#fInfo .ds .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em;margin-bottom:-.12em}
+#fInfo .ds .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.22em 0 .12em;margin:-.22em 0 -.12em}
 #fInfo .ds .c{display:inline-block}
 #fInfo dl{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
 #fInfo dl div{position:relative;padding:16px 0 26px}
