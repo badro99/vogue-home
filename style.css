@@ -236,6 +236,35 @@ body.grid::before{content:"";position:fixed;left:0;right:0;top:0;height:118px;z-
 .g-info{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;font-size:18px;line-height:25.2px;letter-spacing:-.03em}
 .g-info span{color:var(--muted)}
 
+/* a collection's page */
+body.cpage #gHead,body.cpage #gridPage>.g-p,body.cpage #gGrid{display:none}
+body:not(.cpage) #gCol{display:none}
+.g-back{display:inline-flex;gap:10px;align-items:center;margin-bottom:34px;font-size:10.5px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);transition:color .3s}
+.g-back:hover{color:var(--green)}
+.g-ch{display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.g-n{margin:0 0 14px;font-size:10.5px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.g-col .g-p{margin:28px 0 58px}
+.g-sp{height:58px}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:44px 12px}
+.pt{display:block;color:var(--ink)}
+.pt .ph{position:relative;display:block;aspect-ratio:1;border:1px solid var(--hair);border-radius:9px;overflow:hidden;transition:border-color .5s var(--ease)}
+.pt .ph img{position:absolute;pointer-events:none;transition:transform .7s var(--ease)}
+.pt:hover .ph{border-color:var(--card-line)}
+.pt:hover .ph img{transform:translateY(-3%) scale(1.04)}
+.pt:focus-visible{outline:none}.pt:focus-visible .ph{border-color:var(--green)}
+.pt .pi{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:12px;font-size:15px;line-height:21px;letter-spacing:-.02em}
+.pt .pr{flex:none;color:var(--muted);font-size:13px}
+@media (max-width:1100px){.pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){
+  .g-back{margin-bottom:24px}
+  .g-ch{flex-direction:column;align-items:flex-start;gap:10px}
+  .g-n{margin:0}
+  .g-col .g-p{margin:20px 0 34px}.g-sp{height:34px}
+  .pgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 9px}
+  .pt .pi{flex-direction:column;gap:2px;margin-top:9px;font-size:13.5px;line-height:18px}
+  .pt .pr{font-size:12px}
+}
+
 /* ───────── cart ───────── */
 #cartScrim{position:fixed;inset:0;background:rgba(8,14,12,.25);z-index:94;opacity:0;pointer-events:none;transition:opacity .5s}
 body.cart-open #cartScrim{opacity:1;pointer-events:auto}
