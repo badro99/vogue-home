@@ -166,9 +166,18 @@ function zoomStep(dir) {
   const W = xp.offsetWidth, H = xp.offsetHeight; level = to; dims(ZOOM[level].d);
   gsap.set(sec, { x: drag.x + (xp.offsetWidth - W) / 2, y: drag.y + (xp.offsetHeight - H) / 2 }); drag.update();   // the point under the centre stays put
   zoomButtons();
-  gsap.to(xp, { scale: ZOOM[level].s, duration: 1.5 * D, ease: 'expo.inOut', onComplete: () => {
+  zoomXp(gsap.getProperty(xp, 'scale'), ZOOM[level].s, { duration: 1.5, onComplete: () => {
     setBounds(); moveTo(drag.x, drag.y, .6); zooming = false; drag.enable(); pop(visible().filter(e => !e._shown));
   } });
+}
+/* the field's zoom runs on the compositor (Web Animations), not frame by frame from JS: Chrome paints the field once at the
+   largest scale and only moves those pixels, where a JS-driven scale repainted the whole retina field every frame and left
+   unpainted tiles showing as blank paper with pieces cut by a hard edge. GSAP keeps owning the resting transform. */
+function zoomXp(from, to, { duration, delay = 0, onComplete } = {}) {
+  if (RM || !xp.animate) { gsap.set(xp, { scale: to }); onComplete?.(); return; }
+  const tf = s => `translate(-50%, -50%) scale(${s})`;
+  const a = xp.animate([{ transform: tf(from) }, { transform: tf(to) }], { duration: duration * 1000, delay: delay * 1000, easing: 'cubic-bezier(0.87, 0, 0.13, 1)', fill: 'backwards' });   // ≈ expo.inOut
+  a.onfinish = () => { gsap.set(xp, { scale: to }); a.cancel(); onComplete?.(); };
 }
 function zoomButtons() { $('#zIn').classList.toggle('off', level === 2); $('#zOut').classList.toggle('off', level === 0); $('#zIn').disabled = level === 2; $('#zOut').disabled = level === 0; }
 $('#zIn').onclick = () => zoomStep(1); $('#zOut').onclick = () => zoomStep(-1);
@@ -771,12 +780,11 @@ if (RM || deep || seen) {
   syncHash();
   await Promise.race([Promise.all(visible().slice(0, 24).map(e => e._img.decode().catch(() => { }))), new Promise(r => setTimeout(r, 1500))]);
   pop(visible(), { amount: 1.5, delay: .25 });
-  const tl = gsap.timeline();
-  tl.to(xp, { scale: 1, duration: 2, delay: 2, ease: 'expo.inOut', onComplete: () => {
+  zoomXp(.5, 1, { duration: 2, delay: 2, onComplete: () => {
     const W = xp.offsetWidth, H = xp.offsetHeight; dims(100);
     gsap.set(sec, { x: drag.x + (xp.offsetWidth - W) / 2, y: drag.y + (xp.offsetHeight - H) / 2 }); drag.update();
     finish(); pop(visible().filter(e => !e._shown));
   } });
-  tl.to(UI, { y: 0, opacity: 1, duration: 1, ease: 'cubic.inOut', stagger: .2 }, '-=0.5');
+  gsap.to(UI, { y: 0, opacity: 1, duration: 1, ease: 'cubic.inOut', stagger: .2, delay: 3.5 });   // half a second before the field lands, as before
 }
 })();
