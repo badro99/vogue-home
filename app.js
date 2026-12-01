@@ -35,7 +35,7 @@ document.addEventListener('load', e => { if (e.target instanceof HTMLImageElemen
 let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
-try { F = await (await fetch('img/f/index.json?v=3')).json(); }   // versioned with data.js: a cached list without a new piece would break it
+try { F = await (await fetch('img/f/index.json?v=4')).json(); }   // versioned with data.js: a cached list without a new piece would break it
 catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.img; return [p.slug, { src: i.src, w: i.w, h: i.h, pad: 0, cm: p.cmTop || p.cm }]; })); }
 
 /* real size: share of a square box taken by the object's longest side (a 17 cm bowl ≈ 43 %, like Palmer) */
@@ -244,7 +244,7 @@ function renderInfo(p) {   // first screen: price, line, two ways to buy. Second
   const btns = wa => `<button class="sb dark r add"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="${wa}"></span><span class="ic" aria-hidden="true">→</span></a>`;
   setCtx(p);
   ctas.innerHTML = btns(innerWidth <= 1300 ? 'WhatsApp' : 'commander sur WhatsApp');
-  const rows = [['Taille', size], ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']];
+  const rows = [['Taille', size], ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']].concat(p.ref ? [['Réf.', p.ref]] : []);
   fInfo.innerHTML = `<p class="lb">Détails</p><p class="ds">${p.desc.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ')}</p>
     <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   rollAll(ctas);
