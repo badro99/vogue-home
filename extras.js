@@ -110,18 +110,18 @@ const ROLE = {
   // the Tulipe table, as the showroom sets it (TABLES below): front-shot pieces lay out their overhead shot, A.F[slug].tb
   'set-de-table-tresse': 'mat', 'assiettes-tulipe': 'plate', 'serviette-noeud-bleu': 'fold', 'bol-tulipe': 'bowl', 'verre-pied-diamant': 'glass',
   'cuillere-goutte': 'spoon', 'cuillere-cafe-goutte': 'spoon', 'fourchette-goutte': 'cutlery', 'couteau-goutte': 'cutlery',
-  'soupiere-tulipe': 'centre', 'saladier-tulipe': 'centre', 'saliere-colonne': 'centre',
+  'soupiere-tulipe': 'centre', 'saladier-tulipe': 'centre', 'saliere-colonne': 'centre', 'coquetier-lune': 'egg',
 };
-const MAX = { mat: 1, charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 1, butter: 1, glass: 2, cup: 1, cutlery: 2, spoon: 2, rest: 1, napkin: 1, fold: 1, ring: 1, runner: 1, centre: 9 };
-const LAYER = { mat: 0, runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, spoon: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, centre: 5, fold: 5 };
+const MAX = { egg: 1, mat: 1, charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 1, butter: 1, glass: 2, cup: 1, cutlery: 2, spoon: 2, rest: 1, napkin: 1, fold: 1, ring: 1, runner: 1, centre: 9 };
+const LAYER = { mat: 0, runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, spoon: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, egg: 4, centre: 5, fold: 5 };
 // where each role sits at a place setting, in cm: x to the diner's right, y in from the table edge
-const SLOT = { mat: [0, 20], charger: [0, 21], plate: [0, 21], bowl: [-16, 42], dessert: [0, 21], bread: [-19, 39], butter: [-19, 39], glass: [[16, 39], [26, 34]],
+const SLOT = { mat: [0, 20], charger: [0, 21], plate: [0, 21], bowl: [-16, 42], egg: [1, 43], dessert: [0, 21], bread: [-19, 39], butter: [-19, 39], glass: [[16, 39], [26, 34]],
   cup: [27, 24], cutlery: [[22, 21], [28, 21]], spoon: [[-28, 21], [-22, 21]], rest: [22, 36], napkin: [-23, 21], fold: [0, 21], ring: [-23, 21] };
 const PER_SEAT = r => r !== 'centre' && r !== 'runner';
 const GROUPS = [
   ['Assiettes', ['charger', 'plate', 'bowl', 'dessert', 'bread']],
   ['Tasses', ['glass', 'cup']],
-  ['Couverts', ['cutlery', 'spoon', 'butter', 'rest']],
+  ['Couverts', ['cutlery', 'spoon', 'egg', 'butter', 'rest']],
   ['Linge', ['mat', 'napkin', 'fold', 'ring', 'runner']],
   ['Centre de table', ['centre']],
 ];
@@ -129,7 +129,7 @@ const TB = s => A.F[s].tb || A.F[s];   // what lies on the table: the overhead s
 // tables dressed at the showroom, ready to load: #/table/<id> opens one
 const TABLES = [
   { id: 'tulipe', name: 'La table Tulipe', seats: 4, surface: 'marbre',
-    picks: ['set-de-table-tresse', 'assiettes-tulipe', 'serviette-noeud-bleu', 'bol-tulipe', 'verre-pied-diamant', 'cuillere-goutte', 'cuillere-cafe-goutte', 'fourchette-goutte', 'couteau-goutte', 'soupiere-tulipe', 'saladier-tulipe', 'saliere-colonne'] },
+    picks: ['set-de-table-tresse', 'assiettes-tulipe', 'serviette-noeud-bleu', 'bol-tulipe', 'verre-pied-diamant', 'coquetier-lune', 'cuillere-goutte', 'cuillere-cafe-goutte', 'fourchette-goutte', 'couteau-goutte', 'soupiere-tulipe', 'saladier-tulipe', 'saliere-colonne'] },
 ];
 window.VHtables = TABLES;
 window.VHtableLines = id => {   // what to put in the selection for a whole dressed table
