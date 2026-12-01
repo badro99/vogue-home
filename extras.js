@@ -16,7 +16,7 @@ let A;   // app.js handle
 addEventListener('vh:ready', () => { A = window.VHapp; init(); }, { once: true });
 
 function init() {
-  shopClock();
+  // the opening-hours line under the logo is gone (owner, 1 Dec): the hours stay in « La maison »; shopClock() is kept for later
   overlays();
   const r = route(firstHash);
   if (r) setTimeout(() => openOverlay(r, { push: false, arg: routeArg(firstHash) }), 60);   // after app.js has settled its own hash

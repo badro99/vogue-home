@@ -213,6 +213,41 @@ if (HOVER) addEventListener('mousemove', e => {
 document.addEventListener('mouseleave', hideCursor);
 const unswell = () => { items.forEach(e => e._s = 1); gsap.to(items, { scale: 1, duration: .4, overwrite: 'auto' }); };
 
+/* ───────── the mark holds its ground: pieces part around the logo as the field moves under it ───────── */
+// every frame, a piece near the logo is pushed out along the line from the logo's centre until its edge clears the mark,
+// with a soft reach beyond it so the field bends before it touches; it eases back when the logo has passed. The push goes on
+// the picture (x / y), never on the cell, so Flip, the swell and the pop keep their own transforms. The logo's halo follows.
+const mark = $('.brand');
+const AV = { pad: 22, soft: 150, give: .3, ease: RM ? 1 : .16 };
+let avOn = false;
+gsap.ticker.add(() => {
+  const run = !isGrid && !open && !body.classList.contains('ov-open');
+  if (!run) { if (avOn) { avOn = false; items.forEach(e => { if (e._ax || e._ay) { e._ax = e._ay = 0; gsap.set(e._img, { x: 0, y: 0 }); } }); mark.style.setProperty('--near', 0); } return; }
+  avOn = true;
+  const m = mark.getBoundingClientRect(); if (!m.width) return;
+  const mx = m.left + m.width / 2, my = m.top + m.height / 2, R = m.width / 2 + AV.pad, s = ZOOM[level].s || 1;
+  let near = 0;
+  for (const e of live()) {
+    const r = e.getBoundingClientRect();
+    let tx = 0, ty = 0;
+    if (r.width && r.bottom > -200 && r.top < my + R + 400 && r.right > mx - R - 600 && r.left < mx + R + 600) {
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, f = F[e.dataset.slug];
+      const ir = r.width * frac(f.cm) / 2 * .92;                       // the object's own radius, not its square cell
+      let dx = cx - mx, dy = cy - my, d = Math.hypot(dx, dy); if (d < .5) { dx = 0; dy = 1; d = 1; }
+      const over = R + ir - d, S = AV.soft;
+      const push = over > 0 ? over + S * AV.give : over > -S ? S * AV.give * (1 + over / S) ** 2 : 0;
+      if (push) { tx = dx / d * push / s; ty = dy / d * push / s; near = Math.max(near, Math.min(1, push / (ir + R))); }
+    }
+    const ax = e._ax || 0, ay = e._ay || 0;
+    if (!tx && !ty && !ax && !ay) continue;
+    const nx = ax + (tx - ax) * AV.ease, ny = ay + (ty - ay) * AV.ease;
+    e._ax = Math.abs(nx - tx) < .05 ? tx : nx; e._ay = Math.abs(ny - ty) < .05 ? ty : ny;
+    gsap.set(e._img, { x: e._ax, y: e._ay });
+  }
+  const prev = +mark.style.getPropertyValue('--near') || 0, nn = prev + (near - prev) * (RM ? 1 : .12);
+  mark.style.setProperty('--near', nn < .002 ? 0 : nn.toFixed(3));
+});
+
 /* clicks on pieces: a drag never opens anything; keyboard Enter and plain clicks do */
 document.addEventListener('click', e => {
   const it = e.target.closest('.it'); if (!it) return;

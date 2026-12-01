@@ -38,12 +38,19 @@ body.focus #xp{pointer-events:none}
 #cursor.on{opacity:1}
 
 /* ───────── chrome ───────── */
-#nav{position:fixed;left:0;right:0;top:0;height:90px;z-index:60;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;padding:28px 15px 0}
+#nav{position:fixed;left:0;right:0;top:0;height:120px;z-index:60;pointer-events:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:20px 24px 0}   /* the mark in the middle, the selection at the right; the view toggle sits at the left on its own */
 #nav>*{pointer-events:auto}
-.brand{display:block;width:62px;height:62px;color:var(--green);transition:transform .5s cubic-bezier(.34,1.45,.5,1)}   /* the logo's ring and lettering, coloured by the page */
+.brand{grid-column:2;position:relative;display:block;width:88px;height:88px;color:var(--green);transition:transform .5s cubic-bezier(.34,1.45,.5,1);--near:0}   /* the logo's ring and lettering, coloured by the page */
 .brand:hover{transform:scale(1.06)}
-.brand .mark{display:block;width:100%;height:100%;background:currentColor;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat}
-.bag{display:flex;align-items:center;gap:10px;height:35px;font-size:11px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--green)}
+/* a piece's page is open: the mark steps back, smaller and higher, so a long title runs clear beneath it */
+.brand{transform-origin:50% 0}
+body.focus .brand{transform:scale(.68)}
+body.focus .brand:hover{transform:scale(.72)}
+/* a clearing of paper light around the mark, and a gold hairline: both rise as the pieces part around it (--near, set by app.js) */
+.brand::before{content:"";position:absolute;inset:-34px;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(244,240,232,.95) 52%,rgba(244,240,232,.55) 74%,rgba(244,240,232,0));opacity:calc(var(--near) * 1.4);transform:scale(calc(.82 + var(--near) * .22))}
+.brand::after{content:"";position:absolute;inset:-9px;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 0 1px var(--gold-hair);opacity:calc(var(--near) * 1.2);transform:scale(calc(.94 + var(--near) * .1))}
+.brand .mark{position:relative;z-index:1;display:block;width:100%;height:100%;background:currentColor;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat}
+.bag{grid-column:3;justify-self:end;display:flex;align-items:center;gap:10px;height:35px;font-size:11px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--green)}
 .bag b{min-width:24px;height:24px;padding:0 6px;border:1px solid currentColor;border-radius:12px;display:grid;place-items:center;font-weight:500;font-size:11px;letter-spacing:0}
 .bag.bump b{animation:bump .5s var(--ease)}
 @keyframes bump{40%{transform:scale(1.35)}}
@@ -57,7 +64,7 @@ body.focus #xp{pointer-events:none}
 :is(.sb,.viewBtn,.go,.cta):hover .ch>span{transform:translateY(-100%)}
 
 /* view toggle, top centre: 48px icon square + text box */
-.viewBtn{position:fixed;left:50%;top:54px;translate:-50% 0;z-index:60;display:flex;align-items:center;gap:12px;height:44px;padding:0 24px 0 20px;border-radius:999px;font-weight:500;color:var(--green);
+.viewBtn{position:fixed;left:24px;top:42px;z-index:60;display:flex;align-items:center;gap:12px;height:44px;padding:0 24px 0 20px;border-radius:999px;font-weight:500;color:var(--green);
   background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);box-shadow:inset 0 0 0 1px var(--hair-2),var(--lift);transition:box-shadow .4s var(--ease),background-color .4s var(--ease)}
 .viewBtn:hover{box-shadow:inset 0 0 0 1px var(--gold),var(--lift)}
 .viewBtn .ic{display:grid;place-items:center}
@@ -258,10 +265,11 @@ body.cart-open #toast{bottom:auto;top:22px}
 @media (max-width:760px){
   :root{--cell:50vw;--gap:0px;--pad:0px}
   #sec{padding:84px 0 100px}
-  #nav{padding:16px 15px 0;height:70px}
-  .brand{width:44px;height:44px}
+  #nav{padding:14px 15px 0;height:76px}
+  .brand{width:56px;height:56px}
+  .brand::before{inset:-22px}
   .bag span{display:none}
-  .viewBtn{left:auto;right:56px;top:16px;translate:none;height:36px}
+  .viewBtn{left:15px;top:22px}
   .viewBtn{width:40px;height:40px;padding:0;justify-content:center}
   .viewBtn .tx{display:none}
   #zoom{display:none}
