@@ -28,6 +28,7 @@ body.grid.focus::before{left:60vw}
 @media (max-width:760px){body.grid.focus::before{display:none}}
 #xp{position:absolute;left:50%;top:50%;width:calc(100vw + 2px);height:calc(100vh + 2px);translate:-50% -50%;overflow:hidden;touch-action:none;cursor:grab}
 #xp.dragging{cursor:grabbing}
+#xp.zooming{overflow:visible}   /* while the field scales about the fingers, its window does not clip: the screen does */
 #sec{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:var(--gap);padding:118px var(--pad) 150px;width:max-content}
 #sec.ease{transition:transform .6s var(--ease)}
 .col{display:flex;flex-direction:column;gap:var(--gap);width:var(--cell)}

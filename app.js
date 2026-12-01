@@ -149,26 +149,72 @@ function moveTo(x, y, dur = 0) {
   if (dur && !RM) { sec.classList.remove('ease'); gsap.to(sec, { x, y, duration: dur, ease: 'expo.inOut', onUpdate: () => drag.update(), onComplete: () => { drag.update(); sec.classList.add('ease'); } }); }
   else { gsap.set(sec, { x, y }); drag.update(); }
 }
-/* wheel and trackpad pan: the target moves, the section's own transition (.6s drag-easing) carries it */
-let pinchAcc = 0;
+/* wheel and trackpad pan: the target moves, the section's own transition (.6s drag-easing) carries it.
+   A pinch (ctrl + wheel in Chrome, gesture events in Safari) never reaches the browser's own page zoom. */
 xp.addEventListener('wheel', e => {
+  if (e.ctrlKey) { e.preventDefault(); if (!open && !booting && !isGrid) pinchBy(Math.exp(-e.deltaY * (e.deltaMode ? 16 : 1) * .01), e.clientX, e.clientY); return; }
   if (open || zooming || booting || isGrid) return;
   e.preventDefault(); hideCursor(); $('#hint').classList.add('gone');
   const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
-  if (e.ctrlKey) { pinchAcc += e.deltaY * k; if (Math.abs(pinchAcc) > 40) { zoomStep(pinchAcc < 0 ? 1 : -1); pinchAcc = 0; } return; }
   if (drag.isThrowing) drag.endDrag?.(e);
   gsap.killTweensOf(sec);
   moveTo(gsap.getProperty(sec, 'x') - e.deltaX * k * .8, gsap.getProperty(sec, 'y') - e.deltaY * k * .8);
 }, { passive: false });
-function zoomStep(dir) {
+let gsBase = 1;   // Safari's trackpad pinch
+xp.addEventListener('gesturestart', e => { e.preventDefault(); gsBase = 1; });
+xp.addEventListener('gesturechange', e => { e.preventDefault(); if (!open && !booting && !isGrid) { pinchBy(e.scale / gsBase, e.clientX, e.clientY); gsBase = e.scale; } });
+xp.addEventListener('gestureend', e => e.preventDefault());
+
+/* zoom: the field scales about a point that stays under the fingers (or the centre, for the buttons).
+   The view is s·(T + p − W/2) from the centre C, with T the section's offset, W the window's width, p a point of the section.
+   While zooming the window's origin moves to the anchor, so scaling never shifts it, and the window stops clipping
+   so nothing at the edges is cut; at rest the origin is the centre again and T absorbs the difference. */
+let pz = null, pzT = 0, settleAnim = null;
+const C0 = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
+function zoomBegin(X, Y) {
+  const s = gsap.getProperty(xp, 'scale'), C = C0(), W = xp.offsetWidth, H = xp.offsetHeight;
+  const T = { x: gsap.getProperty(sec, 'x'), y: gsap.getProperty(sec, 'y') };
+  const pa = { x: (X - C.x) / s - T.x + W / 2, y: (Y - C.y) / s - T.y + H / 2 };   // the section's point under the anchor
+  const O = { x: X - C.x + W / 2, y: Y - C.y + H / 2 };
+  zooming = true; drag.disable(); hideCursor(); $('#hint').classList.add('gone');
+  gsap.killTweensOf(sec); sec.classList.remove('ease');
+  gsap.set(sec, { x: O.x - pa.x, y: O.y - pa.y });   // with the origin at the anchor, this is the same view
+  xp.style.transformOrigin = `${O.x}px ${O.y}px`; xp.classList.add('zooming');
+  return { s0: s, s, X, Y, pa };
+}
+const tf = s => `translate(-50%, -50%) scale(${s})`;
+const LO = ZOOM[0].s, HI = ZOOM[2].s;
+function pinchBy(f, X, Y) {
+  if (settleAnim) return;                      // a pinch during the settle waits for it
+  if (!pz) { pz = zoomBegin(X, Y); xp.style.willChange = 'transform'; }   // the field is not repainted at every step of the fingers
+  let s = pz.s * f;
+  if (s > HI) s = HI + (s - HI) * .35; if (s < LO) s = LO - (LO - s) * .35;   // a little give past the ends
+  pz.s = clamp(s, LO * .8, HI * 1.2); xp.style.transform = tf(pz.s);
+  clearTimeout(pzT); pzT = setTimeout(() => { const z = pz; pz = null; zoomSettle(z, nearest(z), .55, 'cubic-bezier(.22, 1, .36, 1)'); }, 140);
+}
+function nearest(z) {   // the level nearest the fingers; a deliberate pinch always leaves the level it started on
+  const ls = Math.log(z.s); let best = 0;
+  ZOOM.forEach((l, i) => { if (Math.abs(Math.log(l.s) - ls) < Math.abs(Math.log(ZOOM[best].s) - ls)) best = i; });
+  if (best === level && Math.abs(Math.log(z.s / z.s0)) > .08) best = clamp(level + (z.s > z.s0 ? 1 : -1), 0, 2);
+  return best;
+}
+function zoomSettle(z, to, dur, easing) {
+  const s2 = ZOOM[to].s, done = () => {
+    settleAnim = null;
+    const C = C0(); level = to; dims(ZOOM[to].d); const W = xp.offsetWidth, H = xp.offsetHeight;
+    xp.style.willChange = ''; xp.style.transformOrigin = ''; xp.classList.remove('zooming');
+    gsap.set(xp, { scale: s2 });   // GSAP writes the resting transform (centre origin) …
+    gsap.set(sec, { x: (z.X - C.x) / s2 - z.pa.x + W / 2, y: (z.Y - C.y) / s2 - z.pa.y + H / 2 }); drag.update();   // … and the section keeps the anchor in place
+    zoomButtons(); setBounds(); moveTo(drag.x, drag.y, .6); zooming = false; drag.enable(); pop(visible().filter(e => !e._shown));
+  };
+  xp.style.willChange = '';
+  if (RM || !xp.animate) { done(); return; }
+  const a = settleAnim = xp.animate([{ transform: tf(z.s) }, { transform: tf(s2) }], { duration: dur * 1000, easing });   // on the compositor
+  a.onfinish = () => { done(); a.cancel(); };   // the resting transform is written before the animation lets go: no frame in between
+}
+function zoomStep(dir) {   // the − / + buttons: about the centre
   const to = clamp(level + dir, 0, 2); if (to === level || zooming || open || booting) return;
-  zooming = true; drag.disable(); sec.classList.remove('ease'); hideCursor(); $('#hint').classList.add('gone');
-  const W = xp.offsetWidth, H = xp.offsetHeight; level = to; dims(ZOOM[level].d);
-  gsap.set(sec, { x: drag.x + (xp.offsetWidth - W) / 2, y: drag.y + (xp.offsetHeight - H) / 2 }); drag.update();   // the point under the centre stays put
-  zoomButtons();
-  zoomXp(gsap.getProperty(xp, 'scale'), ZOOM[level].s, { duration: 1.5, onComplete: () => {
-    setBounds(); moveTo(drag.x, drag.y, .6); zooming = false; drag.enable(); pop(visible().filter(e => !e._shown));
-  } });
+  const C = C0(); zoomSettle(zoomBegin(C.x, C.y), to, 1.1, 'cubic-bezier(0.87, 0, 0.13, 1)');
 }
 /* the field's zoom runs on the compositor (Web Animations), not frame by frame from JS: Chrome paints the field once at the
    largest scale and only moves those pixels, where a JS-driven scale repainted the whole retina field every frame and left
