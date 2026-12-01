@@ -60,11 +60,27 @@ const rollAll = (r = document) => $$('.t[data-label]', r).forEach(t => roll(t));
 rollAll();
 
 /* ───────── the pieces ───────── */
-const ORDER = (() => {   // deal the collections like cards so every row mixes them
-  const cols = VH.collections.map(c => VH.products.filter(p => p.col === c.id).map(p => p.slug)), out = [], max = Math.max(...cols.map(l => l.length));
-  for (let i = 0; i < max; i++) for (let j = 0; j < cols.length; j++) { const l = cols[(j + i) % cols.length]; if (i < l.length) out.push(l[i]); }
-  return out;
+const ORDER = (() => {   // a fresh shuffle on every visit, every collection spread evenly through the whole field
+  // (dealing them like cards left the tail all candles once the small collections ran out: Baobab is a third of the pieces)
+  const shuffle = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+  const keyed = VH.collections.flatMap(c => {
+    const l = shuffle(VH.products.filter(p => p.col === c.id).map(p => p.slug));
+    return l.map((s, k) => [s, (k + .15 + Math.random() * .7) / l.length]);   // k-th of n sits near k/n of the field, jittered
+  });
+  return keyed.sort((a, b) => a[1] - b[1]).map(e => e[0]);
 })();
+/* two of a kind next to each other in the field (same collection, family or shelf of the wall), left-right or up-down:
+   the second trades places with a piece further on that fits both spots. nc = pieces per row */
+const kin = (a, b) => { const p = a._p, q = b._p; return p.col === q.col || (p.fam && p.fam === q.fam) || (p.wall && p.wall === q.wall); };
+function unclump(v, nc) {
+  const ok = (e, i, skip) => [i % nc ? i - 1 : -1, i % nc < nc - 1 ? i + 1 : -1, i - nc, i + nc]
+    .every(k => k < 0 || k >= v.length || k === skip || !kin(e, v[k]));
+  for (let i = 1; i < v.length; i++) {
+    if (ok(v[i], i, -1)) continue;
+    for (let j = i + 1; j < v.length; j++) if (ok(v[j], i, j) && ok(v[i], j, i)) { [v[i], v[j]] = [v[j], v[i]]; break; }
+  }
+  return v;
+}
 const items = ORDER.map(slug => {
   const p = P[slug], a = document.createElement('a');
   a.className = 'it'; a.href = '#/p/' + slug; a.dataset.slug = slug; a.setAttribute('role', 'listitem');
@@ -82,7 +98,7 @@ function columns() {
   // an exact divisor only when it is near the target: 106 pieces = 2 × 53 would otherwise put the whole field in 2 columns
   for (let c = Math.max(2, nc - 3); c <= Math.min(max, nc + 3); c++) if (n % c === 0 && Math.abs(c - target) < best) { best = Math.abs(c - target); nc = c; }
   const cols = [...Array(nc)].map(() => { const d = document.createElement('div'); d.className = 'col'; return d; });
-  v.forEach((e, i) => cols[i % nc].appendChild(e));
+  unclump(v, nc).forEach((e, i) => cols[i % nc].appendChild(e));
   sec.replaceChildren(...cols);
   items.filter(e => e.classList.contains('out')).forEach(e => cols[0].appendChild(e));   // kept in the DOM, hidden
 }
