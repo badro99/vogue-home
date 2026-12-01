@@ -97,7 +97,7 @@ function splitWords(el) {   // each word in a mask, ready to rise
 // every top-view piece knows its place at a setting; the table is drawn in centimetres and shown at real scale
 const ROLE = {
   'sous-assiette-perlee': 'charger', 'sous-assiette-laiton': 'charger',
-  'assiette-filet-or': 'plate', 'assiette-emeraude': 'plate', 'assiette-dentelle-or': 'plate',
+  'assiette-filet-or': 'plate', 'assiette-emeraude': 'plate', 'assiette-dentelle-or': 'plate', 'assiette-fleur-noire': 'plate',
   'assiette-creuse-zellige': 'bowl', 'assiette-creuse-emeraude': 'bowl', 'assiette-dessert-marbre': 'dessert',
   'assiette-pain-filet-or': 'bread', 'couteaux-beurre-nacre': 'butter',
   'verres-cristal-taille': 'glass', 'gobelets-ambre': 'glass', 'verres-the-fes': 'glass', 'verres-the-emeraude': 'glass',
