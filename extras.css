@@ -97,6 +97,19 @@ body.ov-open #bar,body.ov-open .viewBtn{visibility:hidden}
 .gf-end{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin-top:18px}
 .gf-end .again,.gf-end .restart{font-size:12.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .gf-end .restart{color:var(--muted)}
+.gf-end .see{font-size:12.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.gf-lede{font-size:14px;color:var(--muted);margin:-18px 0 26px;max-width:520px}
+.gf-bons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;max-width:980px}
+.gf-bon{position:relative;aspect-ratio:1.586;border-radius:12px;background:var(--green);color:var(--paper);text-align:left;padding:7% 8%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 1px 0 rgba(28,26,22,.06),0 18px 34px -18px rgba(12,60,52,.55);transition:box-shadow .35s,translate .45s var(--ease),filter .35s}   /* no opacity transition: GSAP animates it on entry */
+.gf-bon::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.12),transparent 42%,transparent 70%,rgba(184,151,90,.16));pointer-events:none}
+.gf-bon .mk{width:52px;height:52px;background:var(--paper);-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat;opacity:.95}
+.gf-bon .lb{margin-top:auto;font:500 10.5px var(--sans);letter-spacing:.2em;text-transform:uppercase;opacity:.75}
+.gf-bon .am{font:500 clamp(26px,3vw,40px)/1.05 var(--serif);letter-spacing:-.04em;margin-top:4px;font-variant-numeric:tabular-nums}
+.gf-bon .vh{position:absolute;right:8%;top:9%;font-size:10.5px;letter-spacing:.06em;opacity:.7}
+.gf-bon:hover{translate:0 -4px;box-shadow:0 1px 0 rgba(28,26,22,.06),0 26px 40px -18px rgba(12,60,52,.6)}
+.gf-bon[aria-checked="true"]{box-shadow:0 0 0 3px var(--paper),0 0 0 4.5px var(--green),0 22px 40px -18px rgba(12,60,52,.6)}
+.gf-bon[aria-checked="false"]{opacity:.5;filter:saturate(.6)}
+.gf-bon[aria-checked="false"]:hover{opacity:.8}
 
 /* ───────── mid size ───────── */
 @media (min-width:761px) and (max-width:1300px){
@@ -149,4 +162,11 @@ body.ov-open #bar,body.ov-open .viewBtn{visibility:hidden}
   .gf-cards{grid-template-columns:1fr;gap:12px}
   .gf-card{display:grid;grid-template-columns:42% 1fr}
   .gf-card h3{font-size:18px}
+  .gf-bons{grid-template-columns:1fr;gap:10px;max-width:360px}
+  .gf-bon{aspect-ratio:auto;height:104px;flex-direction:row;align-items:center;gap:14px;padding:0 18px;border-radius:10px}
+  .gf-bon .mk{width:40px;height:40px;flex:none}
+  .gf-bon .lb{position:absolute;left:72px;top:24px;margin:0}
+  .gf-bon .am{margin:16px 0 0 0;font-size:28px}
+  .gf-bon .vh{top:auto;bottom:14px;right:16px}
+  .gf-lede{margin:-12px 0 20px}
 }
