@@ -27,13 +27,17 @@ body.ov-open #bar,body.ov-open .viewBtn{visibility:hidden}
 .tb-h .h{font:500 52px/1 var(--serif);letter-spacing:-.05em;color:var(--green);margin:12px 0 10px}
 .tb-h .sub{font-size:13px;line-height:1.5;color:var(--muted);max-width:440px}
 .tb-h .ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}
-.seg{display:flex;align-items:center;gap:4px}
-.seg button{height:34px;min-width:34px;padding:0 11px;border-radius:3px;border:1px solid var(--line);background:var(--paper);font-weight:500;color:var(--ink);transition:background .25s,color .25s,border-color .25s}
-.seg button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--paper)}
-.seg button:not([aria-pressed="true"]):hover{border-color:var(--ink)}
-.seg .lb{margin-left:6px;color:var(--muted)}
-.surf button{display:flex;align-items:center;gap:8px;padding:0 12px 0 5px}
-.surf button i{width:24px;height:24px;border-radius:2px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(28,26,22,.12)}
+/* the table's controls, in the house capsules: each group one frosted capsule, the chosen option a green pill inside it */
+.tb-h .seg{display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--hair-2)}
+.tb-h .seg button{display:flex;white-space:nowrap;align-items:center;justify-content:center;height:34px;min-width:34px;padding:0 14px;border-radius:999px;border:0;background:transparent;font-size:12px;font-weight:500;letter-spacing:.01em;color:var(--ink);transition:background .3s,color .3s,box-shadow .3s}
+.tb-h .seg button[aria-pressed="true"]{background:var(--green);color:var(--paper);box-shadow:inset 0 0 0 1px var(--gold-hair),0 8px 18px -12px rgba(12,60,52,.8)}
+.tb-h .seg button:not([aria-pressed="true"]):hover{box-shadow:inset 0 0 0 1px var(--green)}
+.tb-h .seats button{padding:0;width:34px;font-variant-numeric:tabular-nums}
+.tb-h .seg .lb{padding:0 12px 0 8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.tb-h .surf button{gap:8px;padding:0 14px 0 4px}
+.tb-h .surf button i{width:26px;height:26px;border-radius:50%;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(28,26,22,.14)}
+.tb-h .surf button[aria-pressed="true"] i{box-shadow:0 0 0 1.5px var(--paper)}
+
 
 .tb-stage{grid-column:1;grid-row:2;position:relative;display:grid;place-items:center;min-height:0;margin:10px 24px 0}
 .tb-rot{position:relative}
@@ -134,15 +138,17 @@ body.ov-open #bar,body.ov-open .viewBtn{visibility:hidden}
   .tb-h .ctl{gap:10px}
   .surf{overflow-x:auto;max-width:100%;scrollbar-width:none}
   .surf button span{display:none}
-  .surf button{padding:0 5px}
+  .tb-h .surf button{padding:0 4px}
   .tb-stage{height:min(118vw,520px);margin:14px 15px 0}
   .tb-tray{border-left:0;border-top:0;margin-top:0;padding:10px 15px 20px;overflow:visible}
   .tb-bar{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--paper);border-top:1px solid var(--hair);flex-direction:column;align-items:stretch;gap:10px;padding:12px 15px 16px}
   .tb-bar .sum{flex-direction:row;align-items:baseline;justify-content:space-between}
-  .tb-bar .tot{font-size:24px}
-  .tb-bar .bt{flex-wrap:nowrap}
-  .tb-bar .bt .sb{flex:1}
-  .tb-bar .bt .sb .t{flex:1;justify-content:center;padding:0 10px}
+  .tb-bar .tot{font-size:21px}
+  .tb-bar .bt{display:grid;grid-template-columns:auto minmax(0,1fr)}
+  .tb-bar .bt .sb{min-width:0;padding:0 14px 0 18px;letter-spacing:.13em}
+  .tb-h .sets .lb{display:none}
+  .tb-bar .tot{white-space:nowrap}
+  .tb-bar .bt .sb .t{flex:1;justify-content:center;padding:0}
   .gf{padding:22px 15px 30px}
   .gf-body{padding:30px 0 10px;justify-content:flex-start}
   .gf .q{font-size:40px;margin-bottom:28px}

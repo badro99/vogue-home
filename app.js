@@ -485,11 +485,13 @@ const cards = $$('.card', gGrid).map(card => {
     onThrowComplete() { hide = setTimeout(() => bar.style.opacity = 0, 2000); },
     onDragEnd() { card.style.cursor = ''; },
     snap(v) { if (v < startX - 20 && idx < n - 1) idx++; else if (v > startX + 20 && idx > 0) idx--; return -idx * w(); },   // one piece per gesture
-    onClick(e) { if (e.target.closest('.go')) return; openFromCard(card, idx); } })[0];
+    onClick(e) { if (e.target.closest('.go')) return; openFromCard(card); } })[0];
   return { card, track, d, n, get idx() { return idx; }, fit() { d.applyBounds({ minX: -(n - 1) * w(), maxX: 0 }); gsap.set(track, { x: -idx * w() }); d.update(); } };
 });
-function openFromCard(card, i) { focusOn($$('.sl', card)[i ?? 0].dataset.s); }
-$$('.card .go', gGrid).forEach(b => b.onclick = () => { const c = cards.find(x => x.card.contains(b)); openFromCard(c.card, c.idx); });
+// a card is a collection: clicking it (or « voir ») opens that collection, its pieces alone on the field; Back returns to the grid
+function openFromCard(card) { openCollection(card.dataset.col); }
+function openCollection(id) { hideCursor(); if (location.hash !== '#/c/' + id) history.pushState(null, '', '#/c/' + id); setFilter(id); }
+$$('.card .go', gGrid).forEach(b => b.onclick = e => { e.stopPropagation(); openFromCard(b.closest('.card')); });
 const gio = new IntersectionObserver(es => es.forEach(x => { if (!x.isIntersecting || x.target._in) return; x.target._in = true;
   gsap.to($$('.sl img', x.target), { scale: 1, duration: .8 * D, ease: 'back.out(1.7)', stagger: .1 * D, delay: .1 * D });
   gsap.to(x.target, { borderColor: 'rgba(150,146,136,.9)', duration: 1 * D, delay: .5 * D }); }), { threshold: .15 });
@@ -586,7 +588,7 @@ addEventListener('popstate', () => {
   if (r.focus) { if (!open || open.slug !== r.focus) focusOn(r.focus, { push: false }); return; }
   if (r.maison) { if (!open || !open.maison) openPanel({ title: 'La maison', maison: true, push: false }); return; }
   if (open) closeFocus('history');
-  if ((r.filter || null) !== filter) setFilter(r.filter || null);
+  if ((r.filter || null) !== filter) setFilter(r.filter || null, { quick: !!r.grid });
   if (!r.filter && !!r.grid !== isGrid) setGrid(!!r.grid);
 });
 $('.brand').addEventListener('click', e => { e.preventDefault(); if (open) closeFocus(); setFilter(null, { quick: true }); setGrid(false); });

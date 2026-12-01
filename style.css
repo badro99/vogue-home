@@ -245,7 +245,7 @@ body.cart-open #cart{transform:none}
 .line .q button{width:24px;height:24px;border:1px solid var(--hair);border-radius:50%;line-height:1}
 .cart-foot{padding:20px 26px 26px;border-top:1px solid var(--hair)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:16px}
-.seg button{padding:10px 8px;font-size:11.5px;font-weight:500;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{padding:10px 8px;font-size:11.5px;font-weight:500;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
 .seg button.on{background:var(--green);color:var(--paper);box-shadow:none}
 .tot{display:flex;justify-content:space-between;font-size:13.5px;font-weight:400;padding:4px 0;color:var(--muted)}
 .tot.big{font-family:var(--serif);font-weight:500;font-size:22px;letter-spacing:-.03em;color:var(--ink);padding:10px 0 16px}

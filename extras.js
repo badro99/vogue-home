@@ -118,7 +118,7 @@ const MAX = { egg: 1, mat: 1, charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 
 const LAYER = { mat: 0, runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, spoon: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, egg: 4, centre: 5, fold: 5 };
 // where each role sits at a place setting, in cm: x to the diner's right, y in from the table edge
 const SLOT = { mat: [0, 20], charger: [0, 21], plate: [0, 21], bowl: [-16, 42], egg: [1, 43], dessert: [0, 21], bread: [-19, 39], butter: [-19, 39], glass: [[16, 39], [26, 34]],
-  cup: [27, 24], cutlery: [[22, 21], [28, 21]], spoon: [[-28, 21], [-22, 21]], rest: [22, 36], napkin: [-23, 21], fold: [0, 21], ring: [-23, 21] };
+  cup: [31, 37], cutlery: [[22, 21], [28, 21]], spoon: [[-28, 21], [-22, 21]], rest: [22, 36], napkin: [-23, 21], fold: [0, 21], ring: [-23, 21] };
 const PER_SEAT = r => r !== 'centre' && r !== 'runner';
 const GROUPS = [
   ['Assiettes', ['charger', 'plate', 'bowl', 'dessert', 'bread']],
@@ -142,7 +142,7 @@ window.VHtableLines = id => {   // what to put in the selection for a whole dres
 };
 const SURFACES = [
   { id: 'chene', name: 'Chêne clair', img: 'img/s/oak-tile.webp', cm: 162 },
-  { id: 'marbre', name: 'Marbre', img: 'img/s/marble-tile.webp', cm: 120 },
+  { id: 'marbre', name: 'Marbre', img: 'img/s/marble-tile.webp', cm: 120, slab: true },   // one slab: a repeated tile showed its seam across long tables
   { id: 'nappe', name: 'Nappe ivoire', img: 'img/s/linen-ivory.webp', cm: 32 },
 ];
 const START = { seats: 4, surface: 'nappe', picks: ['assiette-or-brossee', 'assiette-celadon', 'assiette-celadon-petite', 'tasse-celadon', 'menagere-filet-argent', 'serviette-brodee-or', 'coupe-vague-argent'] };
@@ -157,7 +157,7 @@ function qtyOf(slug) {
   if (!PER_SEAT(r) || r === 'surface') return { n: 1, label: '' };
   const pack = packOf(p);
   if (pack > 1) { const n = Math.ceil(T.seats / pack); return { n, label: n === 1 ? 'coffret pour 6' : `${n} coffrets de 6` }; }
-  return { n: T.seats, label: `${T.seats} × ${p.price == null ? 'sur demande' : A.money(p.price)}` };
+  return { n: T.seats, label: p.price == null ? 'sur demande' : `${T.seats} × ${A.money(p.price)}` };
 }
 function lines() {
   const out = T.picks.filter(s => A.P[s]).map(s => ({ slug: s, ...qtyOf(s) }));
@@ -166,6 +166,24 @@ function lines() {
   return out.map(l => ({ ...l, sum: A.P[l.slug].price == null ? null : A.P[l.slug].price * l.n }));
 }
 function dims(n) { return { L: n <= 2 ? 110 : (n / 2) * 72 + 26, W: 104 }; }
+// what lies at one seat for a pick: a cutlery set (its card is the fork) also lays its knife from p.more, so a ménagère reads as one
+const KNIFE = /^couteau/i;
+function layFor(slug) {
+  const p = A.P[slug], f = TB(slug), out = [{ f, slug }];
+  if (ROLE[slug] === 'cutlery' && p.more) { const k = p.more.find(m => KNIFE.test(m.label || '')); if (k) out.push({ f: { src: k.src, w: k.w, h: k.h, cm: k.cm, pad: 0 }, slug, extra: true }); }
+  return out;
+}
+// the table grows wider when the centre needs room: seat pieces keep their places, the middle band fits the biggest centre piece
+function sizeOf(picks, seats) {
+  const d = dims(seats), cm = s => { const f = TB(s); return f.cm * Math.min(f.w, f.h) / Math.max(f.w, f.h); };   // depth across the table
+  const centre = picks.filter(s => ROLE[s] === 'centre');
+  if (!centre.length) return d;
+  let reach = 0;
+  picks.forEach(s => { const r = ROLE[s]; if (!r || !PER_SEAT(r)) return; const sl = Array.isArray(SLOT[r][0]) ? SLOT[r] : [SLOT[r]];
+    sl.forEach(([, y]) => { const f = TB(s); reach = Math.max(reach, y + f.cm * f.h / Math.max(f.w, f.h) / 2); }); });
+  const band = Math.max(...centre.map(cm));
+  return { L: d.L, W: Math.max(d.W, Math.ceil(2 * reach + band + 8)) };
+}
 
 function buildTable() {
   const el = frame('table', 'Dresser la table');
@@ -180,14 +198,14 @@ function buildTable() {
     <aside class="tb-tray" aria-label="Les pièces">${GROUPS.map(([g, roles]) => `<h3>${g}</h3><div class="tb-list">${Object.keys(ROLE).filter(s => roles.includes(ROLE[s]) && A.P[s]).map(s => `<button type="button" class="tb-it" data-s="${s}"><span class="th"><img alt="" src="${A.F[s].src}"></span><span class="nm">${A.P[s].name}</span><span class="pr"></span><span class="ck" aria-hidden="true"></span></button>`).join('')}</div>`).join('')}
       <button type="button" class="tb-clear">vider la table</button></aside>
     <footer class="tb-bar"><p class="sum"><b class="tot"></b><span class="cnt"></span></p>
-      <div class="bt"><button type="button" class="sb dark r tb-add"><span class="t" data-label="${innerWidth <= 760 ? 'tout ajouter' : 'tout ajouter à la sélection'}"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r tb-wa" target="_blank" rel="noopener"><span class="t" data-label="${innerWidth <= 760 ? 'envoyer au showroom' : 'envoyer ma table au showroom'}"></span><span class="ic" aria-hidden="true">→</span></a></div></footer>`);
+      <div class="bt"><button type="button" class="sb dark r tb-add"><span class="t" data-label="${innerWidth <= 480 ? 'ajouter' : innerWidth <= 760 ? 'tout ajouter' : 'tout ajouter à la sélection'}"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r tb-wa" target="_blank" rel="noopener"><span class="t" data-label="${innerWidth <= 760 ? 'envoyer au showroom' : 'envoyer ma table au showroom'}"></span><span class="ic" aria-hidden="true">→</span></a></div></footer>`);
   A.rollAll(el);
   $$('.tb-it .th img', el).forEach(im => A.place(im, im.closest('.tb-it').dataset.s, .78));
   const table = $('.tb-table', el), stage = $('.tb-stage', el), rot = $('.tb-rot', el);
   let k = 1, vertical = false;
 
   function fit() {   // px per cm so the whole table fits the stage; on a tall stage the table turns upright
-    const { L, W } = dims(T.seats), sw = stage.clientWidth - 40, sh = stage.clientHeight - 40;
+    const { L, W } = sizeOf(T.picks, T.seats), sw = stage.clientWidth - 40, sh = stage.clientHeight - 40;
     vertical = sh > sw * 1.15;
     k = vertical ? Math.min(sw / W, sh / L) : Math.min(sw / L, sh / W);
     table.style.width = L * k + 'px'; table.style.height = W * k + 'px';
@@ -195,11 +213,11 @@ function buildTable() {
     table.style.rotate = vertical ? '90deg' : '0deg';
     table.style.left = vertical ? ((W - L) * k / 2) + 'px' : '0px'; table.style.top = vertical ? ((L - W) * k / 2) + 'px' : '0px';
     const s = SURFACES.find(x => x.id === T.surface);
-    table.style.backgroundImage = `url(${s.img})`; table.style.backgroundSize = `${s.cm * k}px auto`;
+    table.style.backgroundImage = `url(${s.img})`; table.style.backgroundSize = s.slab ? 'cover' : `${s.cm * k}px auto`; table.style.backgroundPosition = 'center';
     table.dataset.surface = s.id;
   }
-  function pieceEl(slug, cx, cy, rotDeg, layer) {   // centred on (cx, cy) cm, at real size
-    const f = TB(slug), m = Math.max(f.w, f.h), long = f.cm * k * (1 + 2 * (f.pad || 0));
+  function pieceEl(slug, cx, cy, rotDeg, layer, f = TB(slug)) {   // centred on (cx, cy) cm, at real size
+    const m = Math.max(f.w, f.h), long = f.cm * k * (1 + 2 * (f.pad || 0));
     const w = long * f.w / m, h = long * f.h / m;
     const d = document.createElement('div');
     d.className = 'tb-pc'; d.dataset.s = slug;
@@ -212,17 +230,18 @@ function buildTable() {
   function layout({ animate = false, only = null } = {}) {
     fit();
     table.innerHTML = '';
-    const { L, W } = dims(T.seats), per = T.seats / 2, made = [];
+    const { L, W } = sizeOf(T.picks, T.seats), per = T.seats / 2, made = [];
     const byRole = {};
     T.picks.forEach(s => { const r = ROLE[s]; if (r) (byRole[r] ||= []).push(s); });
     for (let side = 0; side < 2; side++) for (let i = 0; i < per; i++) {   // seats facing each other
       const sx = (i + .5) * L / per, seat = [];
       for (const [r, list] of Object.entries(byRole)) {
         if (!PER_SEAT(r)) continue;
-        list.forEach((s, j) => {
-          let [x, y] = Array.isArray(SLOT[r][0]) ? SLOT[r][j] || SLOT[r][0] : SLOT[r];
+        list.flatMap(layFor).forEach(({ slug: s, f, extra }, j) => {
+          const sl = SLOT[r], many = Array.isArray(sl[0]), last = many ? sl[sl.length - 1] : sl;
+          const [x, y] = !many ? sl : sl[j] || [last[0] + 6 * (j - sl.length + 1), last[1]];   // a third knife or fork steps further out
           const cx = side ? sx - x : sx + x, cy = side ? W - y : y;
-          seat.push(pieceEl(s, cx, cy, side ? 180 : 0, LAYER[r]));
+          const d = pieceEl(s, cx, cy, side ? 180 : 0, LAYER[r], f); if (extra) d.classList.add('x'); seat.push(d);
         });
       }
       made.push(seat);
