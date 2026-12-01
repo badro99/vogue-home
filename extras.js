@@ -324,8 +324,8 @@ function buildTable() {
 
 /* ───────── 3 · « Idées cadeaux » ───────── */
 const QS = [
-  { q: 'Pour quelle occasion ?', k: 'when', o: [['mariage', 'Un mariage'], ['omra', 'Un retour de la Omra'], ['anniv', 'Un anniversaire'], ['maison', 'Une crémaillère']] },
-  { q: 'Quel budget ?', k: 'budget', o: [['500', 'Moins de 500 MAD'], ['1000', '500 à 1 000 MAD'], ['2500', '1 000 à 2 500 MAD'], ['bon', 'Un bon d’achat']] },
+  { q: 'Pour quelle occasion\u00a0?', k: 'when', o: [['mariage', 'Un mariage'], ['omra', 'Un retour de la Omra'], ['anniv', 'Un anniversaire'], ['maison', 'Une crémaillère']] },
+  { q: 'Quel budget\u00a0?', k: 'budget', o: [['500', 'Moins de 500 MAD'], ['1000', '500 à 1 000 MAD'], ['2500', '1 000 à 2 500 MAD'], ['bon', 'Un bon d’achat']] },
 ];
 const W8 = {   // which collections suit each occasion; a little chance on top so two visits don't give the same three
   mariage: { service: 3, plateaux: 3, coupes: 3, assiettes: 3, couverts: 2, verrerie: 2, linge: 2, tasses: 1, theieres: 1 },

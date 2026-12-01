@@ -22,6 +22,7 @@ img{display:block;user-select:none;-webkit-user-drag:none}
 #shift{position:fixed;inset:0;z-index:1;will-change:transform}
 #shift.aside{box-shadow:-1px 0 0 0 var(--ink)}
 #gridPage.aside{box-shadow:-1px 0 0 0 var(--ink)}
+#shift.fe,#gridPage.fe{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fe,0px));mask-image:linear-gradient(90deg,transparent,#000 var(--fe,0px))}   /* only while the field slides; GSAP drives --fe, never a CSS transition */
 body.grid.focus{overflow:hidden}   /* the page moved aside must not scroll sideways or under the sheet */
 body.grid.focus::before{left:60vw}
 @media (max-width:760px){body.grid.focus::before{display:none}}

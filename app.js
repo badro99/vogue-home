@@ -24,6 +24,7 @@ const phone = () => innerWidth <= 760;
 const body = document.body, gridPage = $('#gridPage'), shift = $('#shift'), xp = $('#xp'), sec = $('#sec');
 const UI = [$('#viewBtn'), $('#bar'), $('#zoom')];
 const D = RM ? 0.001 : 1;                                    // duration multiplier
+const fe = () => Math.round(Math.min(120, innerWidth * .12)) + 'px';   // how wide the field's moving edge feathers while it slides
 const expoIO = gsap.parseEase('expo.inOut');
 const expoShift = t => expoIO(Math.min(1, Math.max(0, (t * 1.1) - .1) / 1)); // Palmer's focus ease, shifted .1
 history.scrollRestoration = 'manual';
@@ -402,7 +403,11 @@ function openPanel({ title, slug = null, maison = false, push = true, col = null
   gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 }); fIn.scrollTop = 0;
   const tl = focusTl = gsap.timeline();
   tl.to(UI, { y: 50, opacity: 0, duration: .5 * D, ease: 'cubic.in', pointerEvents: 'none' }, .1 * D);
-  mv.classList.add('aside');
+  // nothing hard-edged crosses the pieces while they slide: the divider and the price band's paper arrive once the field has landed
+  gsap.set(fBand, { opacity: 0 }); tl.to(fBand, { opacity: 1, duration: .5 * D, ease: 'power2.out' }, 1.2 * D);
+  mv.classList.add('fe'); tl.fromTo(mv, { '--fe': '0px' }, { '--fe': fe(), duration: .35 * D, ease: 'power2.out' }, 0);   // the moving edge is feathered: pieces fade into the paper instead of being sliced
+  tl.to(mv, { '--fe': '0px', duration: .3 * D, ease: 'power2.in' }, 1.2 * D);
+  tl.add(() => { mv.classList.remove('fe'); if (open) mv.classList.add('aside'); }, 1.5 * D);
   if (col && phone()) tl.to(mv, { autoAlpha: 0, duration: .6 * D, ease: 'power2.out' }, 0);   // a phone's sheet covers the screen: the page fades instead of sliding, which would widen a phone's layout viewport
   else tl.to(mv, { xPercent: phone() ? 100 : 60, duration: 1.5 * D, ease: expoShift }, 0);
   tl.from(chars, { yPercent: 110, duration: .9 * D, ease: 'power4.out', stagger: .025 * D }, .95 * D);
@@ -460,7 +465,9 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   if (!mode) { if (o.pushed) { ignorePop = true; history.back(); } else history.replaceState(null, '', baseHash()); }
   const src = o.src;
   const mv = o.fromCol ? gridPage : shift;
+  mv.classList.remove('aside');   // the divider leaves before the field moves, so no line travels across the pieces
   if (mode === 'swap' || RM) {
+    mv.classList.remove('fe'); gsap.set(mv, { '--fe': '0px' });
     gsap.set(mv, { xPercent: 0, ...(o.fromCol ? { autoAlpha: 1 } : {}) }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(fClose, { scale: 0, opacity: 0 });
     if (src) gsap.set(src._img, { opacity: 1, scale: 1 });
     if (mode !== 'swap') { gsap.set(UI, { y: 0, opacity: 1, pointerEvents: 'auto' }); body.classList.remove('focus'); mv.classList.remove('aside'); hdrSync(true); if (!booting && !isGrid) drag.enable(); }
@@ -472,14 +479,16 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   if (src && src._img !== home?._img) gsap.set(src._img, { opacity: 1, scale: 1 });          // the piece first opened goes back quietly if another one is showing
   const tl = gsap.timeline({ onComplete: () => {
     if (home) gsap.set(home._img, { opacity: 1, scale: 1 });
-    if (!open) { body.classList.remove('focus'); mv.classList.remove('aside'); hdrSync(true); if (o.fromCol) gsap.set(mv, { clearProps: 'transform,opacity,visibility' }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
+    if (!open) { body.classList.remove('focus'); mv.classList.remove('aside', 'fe'); hdrSync(true); if (o.fromCol) gsap.set(mv, { clearProps: 'transform,opacity,visibility' }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
   tl.to(fClose, { scale: 0, opacity: 0, duration: .3, ease: 'power2.in' }, 0);
   tl.to($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .35, ease: 'power2.in', stagger: { each: .06, from: 'end' } }, 0);
-  tl.to([marq, ctx, '#maison'], { opacity: 0, duration: .3 }, 0);
+  tl.to([marq, ctx, '#maison', fBand], { opacity: 0, duration: .3 }, 0);   // the band's paper folds with the panel, before the field slides back under it
   tl.to([fKicker, ...fInfo.children], { y: 18, opacity: 0, duration: .35, ease: 'power2.in', stagger: { each: .04, from: 'end' } }, 0);
   tl.to($$('.c', fTitle), { yPercent: 110, duration: .5, ease: 'power3.in', stagger: { each: .015, from: 'end' } }, 0);
   if (cur) tl.to($$('.slide img', car).filter(x => x !== cur), { scale: 0, duration: .3 }, 0);
   const T = .3;                                                                   // the move starts once the panel has folded
+  mv.classList.add('fe'); tl.to(mv, { '--fe': fe(), duration: .3, ease: 'power2.out' }, 0);   // feathered while it travels home, hard again once it is
+  tl.to(mv, { '--fe': '0px', duration: .3, ease: 'power2.in' }, T + .9);
   tl.to(mv, { xPercent: 0, ...(o.fromCol ? { autoAlpha: 1 } : {}), duration: 1.2, ease: 'expo.inOut' }, T);
   if (cur && home && !phone() && fIn.scrollTop < 40) {   // scrolled down to the details, the piece pops home instead                                                  // land where the square will be once the field is back
     const off = mv.getBoundingClientRect().left, a = objRect(home._img, o.slug), b = objRect(cur, o.slug);
