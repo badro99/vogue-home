@@ -10,6 +10,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const money = n => n == null ? 'Prix sur demande' : n.toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0MAD';
 const P = Object.fromEntries(VH.products.map(p => [p.slug, p]));
+const VIEW = Object.fromEntries(VH.products.flatMap(p => (p.views || []).map(v => [v.tag, p])));   // p.views: the same piece seen another way (the egg, open). A slide of its own on the PC, never « Dans le coffret »
+const PV = s => P[s] || VIEW[s];
 const SHOWN = VH.products.filter(p => !p.hide);   // p.hide: a single piece sold inside a set (it lives in the set's « more »), kept for the table builder only
 const C = Object.fromEntries(VH.collections.map(c => [c.id, c]));
 /* a family: the same piece in other colours or sizes, or the pieces of one series. Each keeps its own card, price and line
@@ -40,7 +42,7 @@ document.addEventListener('load', e => { if (e.target instanceof HTMLImageElemen
 let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
-try { F = await (await fetch('img/f/index.json?v=42')).json(); }   // versioned with data.js: a cached list without a new piece would break it
+try { F = await (await fetch('img/f/index.json?v=43')).json(); }   // versioned with data.js: a cached list without a new piece would break it
 catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.img; return [p.slug, { src: i.src, w: i.w, h: i.h, pad: 0, cm: p.cmTop || p.cm }]; })); }
 
 /* real size: share of a square box taken by the object's longest side (a 17 cm bowl ≈ 43 %, like Palmer) */
@@ -280,7 +282,7 @@ function fitTitle() {   // the collection name always fits the panel on one line
 function goSlide(i, { anim = true } = {}) {
   if (!open || open.maison) return;
   const mates = open.mates; carIdx = clamp(i, 0, mates.length - 1);
-  const p = P[mates[carIdx]]; open.slug = p.slug; setCtx(p);
+  const p = PV(mates[carIdx]); open.slug = p.slug; setCtx(p);
   if (open.shown && open.shown !== p.slug) { open.shown = p.slug; renderInfo(p); open.revealed = false; splitTitle(p.name); fitTitle(); }   // another colour: its own name, price and words
   $$('button', marq).forEach((b, j) => b.setAttribute('aria-current', j === carIdx));
   if (phone()) {   // on a phone the colours swap in place under the thumbnails, nothing slides
@@ -295,10 +297,12 @@ function goSlide(i, { anim = true } = {}) {
   if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
 }
 function buildCarousel(p) {   // one piece per page, or, for a piece in several colours or sizes, all of them like Palmer
-  const mates = famKind(p) === 'var' ? FAM[p.fam] : [p.slug], tall = Math.max(...mates.map(s => P[s].cm));
-  car.innerHTML = mates.map(s => `<div class="slide" data-s="${s}"><div class="sq"><img alt="${P[s].name}" src="${F[s].src}" draggable="false"></div></div>`).join('');
-  $$('.slide img', car).forEach((im, i) => place(im, mates[i], .8 * P[mates[i]].cm / tall));   // shown large; between sizes the scale stays true
-  marq.innerHTML = mates.length > 1 ? mates.map((s, i) => `<button data-i="${i}" aria-label="${P[s].alt || P[s].name}" title="${P[s].alt || P[s].name}"><img src="${F[s].src}" alt=""></button>`).join('') : '';
+  const mates = (famKind(p) === 'var' ? FAM[p.fam] : [p.slug]).flatMap(s => [s, ...(P[s].views || []).map(v => v.tag).filter(t => F[t])]);
+  const cmOf = s => VIEW[s] ? F[s].cm : P[s].cm, tall = Math.max(...mates.map(cmOf));
+  const lbOf = s => VIEW[s] ? VIEW[s].views.find(v => v.tag === s).label : P[s].alt || P[s].name;
+  car.innerHTML = mates.map(s => `<div class="slide" data-s="${s}"><div class="sq"><img alt="${VIEW[s] ? VIEW[s].name + ', ' + lbOf(s) : P[s].name}" src="${F[s].src}" draggable="false"></div></div>`).join('');
+  $$('.slide img', car).forEach((im, i) => place(im, mates[i], .8 * cmOf(mates[i]) / tall));   // shown large; between sizes the scale stays true
+  marq.innerHTML = mates.length > 1 ? mates.map((s, i) => `<button data-i="${i}" aria-label="${lbOf(s)}" title="${lbOf(s)}"><img src="${F[s].src}" alt=""></button>`).join('') : '';
   $$('button', marq).forEach(b => b.onclick = () => goSlide(+b.dataset.i));
   marq.hidden = mates.length < 2;
   return mates;
@@ -548,8 +552,8 @@ function showCol(id, { y = 0, enter = true } = {}) {
   gCol.innerHTML = `<a class="g-back" href="#/boutique"><span aria-hidden="true">←</span> Toutes les collections</a>
     <header class="g-ch"><h1 class="g-h"><span class="ln"><span>${c.name}</span></span></h1><p class="g-n">${ps.length} pièces</p></header>
     ${c.note ? `<p class="g-p">${c.note}</p>` : '<div class="g-sp"></div>'}
-    <div class="pgrid">${ps.map(p => `<a class="pt" href="#/p/${p.slug}" data-s="${p.slug}"><span class="ph"><img alt="" src="${F[p.slug].src}" loading="lazy" draggable="false"></span><span class="pi"><span class="nm">${p.name}</span><span class="pr">${money(p.price)}</span></span></a>`).join('')}</div>`;
-  $$('.pt img', gCol).forEach(im => place(im, im.closest('.pt').dataset.s, .66));
+    <div class="pgrid">${ps.map(p => `<a class="pt" href="#/p/${p.slug}" data-s="${p.slug}"><span class="ph"><img alt="" src="${F[p.slug].src}" loading="lazy" draggable="false">${(p.views || []).filter(v => F[v.tag]).slice(0, 1).map(v => `<img class="v2" alt="" src="${F[v.tag].src}" data-v="${v.tag}" loading="lazy" draggable="false">`).join('')}</span><span class="pi"><span class="nm">${p.name}</span><span class="pr">${money(p.price)}</span></span></a>`).join('')}</div>`;
+  $$('.pt img', gCol).forEach(im => place(im, im.dataset.v || im.closest('.pt').dataset.s, .66));   // a piece with another view shows it on hover
   $$('.pt', gCol).forEach((a, k) => { a._k = k; a.onclick = e => { e.preventDefault(); openFromCol(a.dataset.s); };
     if (enter && !RM) { gsap.set(a, { opacity: 0 }); gio2.observe(a); } });
   $('.g-back', gCol).onclick = e => { e.preventDefault(); hideCol(); syncHash(); scrollTo(0, 0); };

@@ -255,6 +255,9 @@ body:not(.cpage) #gCol{display:none}
 .pt .ph img{position:absolute;pointer-events:none;transition:transform .7s var(--ease)}
 .pt:hover .ph{border-color:var(--card-line)}
 .pt:hover .ph img{transform:translateY(-3%) scale(1.04)}
+.pt .ph img.v2{opacity:0;transition:opacity .5s var(--ease),transform .7s var(--ease)}
+.pt .ph:has(.v2) img:not(.v2){transition:opacity .5s var(--ease),transform .7s var(--ease)}
+.pt:hover .ph img.v2{opacity:1}.pt:hover .ph:has(.v2) img:not(.v2){opacity:0}
 .pt:focus-visible{outline:none}.pt:focus-visible .ph{border-color:var(--green)}
 .pt .pi{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:12px;font-size:15px;line-height:21px;letter-spacing:-.02em}
 .pt .pr{flex:none;color:var(--muted);font-size:13px}
