@@ -33,7 +33,7 @@ body.grid.focus::before{left:60vw}
 #sec.ease{transition:transform .6s var(--ease)}
 .col{display:flex;flex-direction:column;gap:var(--gap);width:var(--cell)}
 .col:nth-child(even){margin-top:calc(var(--cell) / 2)}
-.it{position:relative;display:block;width:var(--cell);height:var(--cell);will-change:transform}
+.it{position:relative;display:block;width:var(--cell);height:var(--cell)}   /* no layer per piece: 440 of them cost a phone ~500 MB of GPU memory */
 .it img{position:absolute;transform:scale(0);pointer-events:none}
 .it.out{display:none}
 body.focus #xp{pointer-events:none}
@@ -323,6 +323,7 @@ body.cart-open #toast{bottom:auto;top:22px}
   #fIn{overflow-y:auto;overscroll-behavior:contain}
   #fKicker{position:static;display:inline-block;margin:78px 15px 10px}
   #fTitle{position:relative;top:0;font-size:40px;line-height:40px;padding:0 60px 0 15px;white-space:normal}
+  #fKicker[hidden] + #fTitle{margin-top:102px}   /* La maison has no kicker: its title keeps the products' line, under the logo */
   #car{position:relative;left:0;width:100vw;padding-top:8px;min-height:calc(100svh - 280px);display:flex;flex-direction:column;justify-content:center}   /* the piece fills the first screen down to the price bar */
   #fIn{scroll-snap-type:none}
   #fInfo{position:static;min-height:0;padding:30px 15px 170px}
@@ -354,7 +355,7 @@ body.cart-open #toast{bottom:auto;top:22px}
   body.grid::before{height:84px}
   .card .more{display:block;position:absolute;left:50%;bottom:16px;translate:-50% 0;padding:6px 8px;border-radius:100px;background:var(--paper);border:1px solid var(--line);font-size:12px;pointer-events:none}
   #bar{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 20px)}
-  .grp.open .pills{max-width:calc(100vw - 20px);overflow-x:auto;scrollbar-width:none}
+  .grp.open .pills{max-width:calc(100vw - 20px);overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);padding-right:36px}   /* the row runs on past the edge: it fades there, so it reads as a row to swipe */
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 img.miss{visibility:hidden}
@@ -371,3 +372,5 @@ img.miss{visibility:hidden}
 #fInfo .tg-it .nm{font-size:12.5px;line-height:1.25;font-weight:500;color:var(--ink)}
 #fInfo .tg-it .pr{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 #fInfo .tg-bt{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.lite{--glass:rgba(244,240,232,.96)}   /* weak devices: no live blur behind the glass, the same paper nearly opaque */

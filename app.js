@@ -21,6 +21,8 @@ const famKind = p => p.fam && FAM[p.fam]?.length > 1 ? FAMS[p.fam].kind : null;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const phone = () => innerWidth <= 760;
+// a genuinely weak device (≤ 2 GB or ≤ 2 cores) gets solid paper under the buttons instead of a live blur of the moving field
+if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) document.documentElement.classList.add('lite');
 const body = document.body, gridPage = $('#gridPage'), shift = $('#shift'), xp = $('#xp'), sec = $('#sec');
 const UI = [$('#viewBtn'), $('#bar'), $('#zoom')];
 const D = RM ? 0.001 : 1;                                    // duration multiplier
@@ -89,8 +91,8 @@ const items = ORDER.map(slug => {
   const p = P[slug], a = document.createElement('a');
   a.className = 'it'; a.href = '#/p/' + slug; a.dataset.slug = slug; a.setAttribute('role', 'listitem');
   a.setAttribute('aria-label', `${p.name}, ${money(p.price)}`); a.draggable = false;
-  const im = new Image(); im.alt = ''; im.decoding = 'async'; im.draggable = false; im.src = F[slug].src; place(im, slug); a.appendChild(im);
-  a._p = p; a._img = im; a._shown = false;
+  const im = new Image(); im.alt = ''; im.decoding = 'async'; im.draggable = false; place(im, slug); a.appendChild(im);
+  a._p = p; a._img = im; a._shown = false; a._src = F[slug].src;   // the picture loads when the piece comes near the view (feed)
   return a;
 });
 const bySlug = Object.fromEntries(items.map(e => [e.dataset.slug, e]));
@@ -114,10 +116,31 @@ function pop(list, { amount = 0, delay = 0, dur = .5 } = {}) {
   if (!imgs.length) return;
   gsap.to(imgs, { scale: 1, duration: dur * D, ease: 'back.out(1.7)', delay: delay * D, stagger: RM ? 0 : { amount, from: 'random' }, overwrite: 'auto' });
 }
-let lastCheck = 0;   // every 120 ms, any piece that has come into view and not appeared yet pops in
+/* where every piece sits inside the section, measured a few times a second instead of every frame: a piece's place on
+   screen is then the section's own rectangle plus arithmetic, so a slow phone never reads 440 layouts per frame */
+let geoAt = 0, geoN = -1;
+function geoRefresh() {
+  const sr = sec.getBoundingClientRect(), sc = sr.width / (sec.offsetWidth || 1) || 1;
+  for (const e of items) { const r = e.getBoundingClientRect(); e._g = r.width ? [(r.left - sr.left) / sc, (r.top - sr.top) / sc, r.width / sc, r.height / sc] : null; }
+  geoAt = performance.now(); geoN = live().length;
+}
+function geo() {   // the section's rectangle and scale, with the cache kept fresh
+  if (performance.now() - geoAt > 330 || live().length !== geoN) geoRefresh();
+  const sr = sec.getBoundingClientRect(); return { sr, sc: sr.width / (sec.offsetWidth || 1) || 1 };
+}
+function rectOf(e, { sr, sc }) { const g = e._g; if (!g) return null; const l = sr.left + g[0] * sc, t = sr.top + g[1] * sc, w = g[2] * sc, h = g[3] * sc; return { left: l, top: t, width: w, height: h, right: l + w, bottom: t + h }; }
+const near = (r, m) => r && r.right > -m && r.left < innerWidth + m && r.bottom > -m && r.top < innerHeight + m;
+function feed(fresh) {   // pictures load for the pieces within about one screen of the view, ahead of the drag
+  if (fresh) geoRefresh();
+  const G = geo(), m = Math.max(innerWidth, innerHeight) * .9;
+  for (const e of items) if (!e._fed && near(rectOf(e, G), m)) { e._fed = true; e._img.src = e._src; }
+}
+let lastCheck = 0, lastFeed = 0;   // every 120 ms, any piece that has come into view and not appeared yet pops in
 gsap.ticker.add(() => {
-  const now = performance.now(); if (now - lastCheck < 120 || booting || isGrid || zooming) return; lastCheck = now;
-  const fresh = live().filter(e => !e._shown && inView(e, 40));
+  const now = performance.now();
+  if (!isGrid && now - lastFeed > 140) { lastFeed = now; feed(); }
+  if (now - lastCheck < 120 || booting || isGrid || zooming) return; lastCheck = now;
+  const G = geo(), fresh = live().filter(e => !e._shown && near(rectOf(e, G), 40));
   if (fresh.length) pop(fresh, { amount: Math.min(.5, fresh.length * .04) });
 });
 function inView(e, m = 0) { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > -m && r.left < innerWidth + m && r.bottom > -m && r.top < innerHeight + m; }
@@ -277,18 +300,21 @@ const unswell = () => { items.forEach(e => e._s = 1); gsap.to(items, { scale: 1,
 // the picture (x / y), never on the cell, so Flip, the swell and the pop keep their own transforms. The logo's halo follows.
 const mark = $('.brand');
 const AV = { pad: 22, soft: 150, give: .3, ease: RM ? 1 : .16 };
-let avOn = false;
+let avOn = false, avKey = '', avMoving = false;
 gsap.ticker.add(() => {
   const run = !isGrid && !open && !body.classList.contains('ov-open');
-  if (!run) { if (avOn) { avOn = false; items.forEach(e => { if (e._ax || e._ay) { e._ax = e._ay = 0; gsap.set(e._img, { x: 0, y: 0 }); } }); mark.style.setProperty('--near', 0); } return; }
+  if (!run) { avKey = ''; if (avOn) { avOn = false; items.forEach(e => { if (e._ax || e._ay) { e._ax = e._ay = 0; gsap.set(e._img, { x: 0, y: 0 }); } }); mark.style.setProperty('--near', 0); } return; }
   avOn = true;
   const m = mark.getBoundingClientRect(); if (!m.width) return;
+  const G = geo(), key = `${G.sr.left.toFixed(1)},${G.sr.top.toFixed(1)},${G.sc.toFixed(4)},${m.left.toFixed(1)},${m.top.toFixed(1)}`;
+  if (key === avKey && !avMoving) return;   // the field and the logo are still and every piece has settled: nothing to do this frame
+  avKey = key; avMoving = false;
   const mx = m.left + m.width / 2, my = m.top + m.height / 2, R = m.width / 2 + AV.pad, s = ZOOM[level].s || 1;
   let near = 0;
   for (const e of live()) {
-    const r = e.getBoundingClientRect();
+    const r = rectOf(e, G);
     let tx = 0, ty = 0;
-    if (r.width && r.bottom > -200 && r.top < my + R + 400 && r.right > mx - R - 600 && r.left < mx + R + 600) {
+    if (r && r.width && r.bottom > -200 && r.top < my + R + 400 && r.right > mx - R - 600 && r.left < mx + R + 600) {
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2, f = F[e.dataset.slug];
       const ir = r.width * frac(f.cm) / 2 * .92;                       // the object's own radius, not its square cell
       let dx = cx - mx, dy = cy - my, d = Math.hypot(dx, dy); if (d < .5) { dx = 0; dy = 1; d = 1; }
@@ -300,7 +326,8 @@ gsap.ticker.add(() => {
     if (!tx && !ty && !ax && !ay) continue;
     const nx = ax + (tx - ax) * AV.ease, ny = ay + (ty - ay) * AV.ease;
     e._ax = Math.abs(nx - tx) < .05 ? tx : nx; e._ay = Math.abs(ny - ty) < .05 ? ty : ny;
-    gsap.set(e._img, { x: e._ax, y: e._ay });
+    if (e._ax !== tx || e._ay !== ty) avMoving = true;
+    gsap.set(e._img, { x: e._ax, y: e._ay, force3D: !!(e._ax || e._ay) });   // its own layer only while it is pushed aside
   }
   const prev = +mark.style.getPropertyValue('--near') || 0, nn = prev + (near - prev) * (RM ? 1 : .12);
   mark.style.setProperty('--near', nn < .002 ? 0 : nn.toFixed(3));
@@ -579,12 +606,16 @@ const gGrid = $('#gGrid');
 // a collection card opens on its strongest pieces (c.lead, chosen by eye), then the rest in catalogue order
 const leadOrder = c => { const l = c.lead || [], ps = SHOWN.filter(p => p.col === c.id); return [...l.map(s => P[s]).filter(p => p && !p.hide && p.col === c.id), ...ps.filter(p => !l.includes(p.slug))]; };
 gGrid.innerHTML = VH.collections.map(c => { const ps = leadOrder(c);
-  return `<div class="g-item"><div class="card" data-col="${c.id}" role="group" aria-label="${c.name}"><div class="track">${ps.map(p => `<div class="sl" data-s="${p.slug}"><img alt="${p.name}" src="${F[p.slug].src}" draggable="false"></div>`).join('')}</div>
+  return `<div class="g-item"><div class="card" data-col="${c.id}" role="group" aria-label="${c.name}"><div class="track">${ps.map((p, i) => `<div class="sl" data-s="${p.slug}"><img alt="${p.name}" ${i < 2 ? 'src' : 'data-src'}="${F[p.slug].src}" draggable="false"></div>`).join('')}</div>
     <button class="go" data-col="${c.id}"><span class="t" data-label="voir"></span><span class="ic" aria-hidden="true">→</span></button><span class="bar5"><i></i></span><span class="more">Glissez pour voir</span></div>
     <div class="g-info"><b>${c.name}</b><span>${ps.length} pièces</span></div></div>`; }).join('');
 { const last = VH.collections[VH.collections.length - 1];   // a lone last card gets the rest of its row as a note
   if (VH.collections.length % 3 === 1 && last.note) gGrid.insertAdjacentHTML('beforeend', `<aside class="g-note"><p class="k">${last.universe}</p><h2>${last.name}</h2><p>${last.note}</p><a class="lk" href="#/c/${last.id}">voir les ${SHOWN.filter(p => p.col === last.id).length} pièces <span aria-hidden="true">→</span></a></aside>`); }
+{ const n = VH.collections.length, W = ['', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix', 'Onze', 'Douze', 'Treize', 'Quatorze', 'Quinze', 'Seize', 'Dix-sept', 'Dix-huit', 'Dix-neuf', 'Vingt'];
+  const nc = $('.g-nc'); if (nc) nc.textContent = W[n] || String(n); }   // the count in the boutique's opening line follows the data
 rollAll(gGrid);
+$$('.card', gGrid).forEach(c => { const wake = () => $$('img[data-src]', c).forEach(i => { i.src = i.dataset.src; delete i.dataset.src; });
+  ['pointerenter', 'pointerdown', 'focusin'].forEach(ev => c.addEventListener(ev, wake, { once: true, passive: true })); });   // a card's other pictures load once it is touched
 $$('.card .sl img', gGrid).forEach(im => place(im, im.parentElement.dataset.s, .6));
 $$('.g-h .ln', $('#gridPage')).forEach(l => { l.innerHTML = `<span>${l.textContent}</span>`; });
 const cards = $$('.card', gGrid).map(card => {
@@ -812,7 +843,7 @@ const finish = () => { booting = false; body.classList.remove('booting'); drag.e
 const deep = r0.focus || r0.maison || r0.grid || r0.col;
 if (RM || deep || seen) {
   dims(100); gsap.set(xp, { scale: 1 }); B = bounds(); const c = centre();
-  gsap.set(sec, { x: clamp(c.x, B.minX, B.maxX), y: clamp(c.y, B.minY, B.maxY) }); drag.update();
+  gsap.set(sec, { x: clamp(c.x, B.minX, B.maxX), y: clamp(c.y, B.minY, B.maxY) }); drag.update(); feed(true);
   gsap.set(UI, { y: 0, opacity: 1 }); finish();
   if (r0.grid) setGrid(true, { quick: true });
   else if (r0.col) { setGrid(true, { quick: true }); showCol(r0.col); }
@@ -822,7 +853,7 @@ if (RM || deep || seen) {
   if (deep) live().forEach(e => { if (!e._shown) { e._shown = true; gsap.set(e._img, { scale: 1 }); } });
 } else {
   drag.disable(); dims(200); gsap.set(xp, { scale: .5 }); gsap.set(UI, { y: 30, opacity: 0 });
-  const c = centre(); gsap.set(sec, { x: c.x, y: c.y }); drag.update();
+  const c = centre(); gsap.set(sec, { x: c.x, y: c.y }); drag.update(); feed(true);
   syncHash();
   await Promise.race([Promise.all(visible().slice(0, 24).map(e => e._img.decode().catch(() => { }))), new Promise(r => setTimeout(r, 1500))]);
   pop(visible(), { amount: 1.5, delay: .25 });

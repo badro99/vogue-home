@@ -60,7 +60,7 @@ function overlays() {
   $$('[data-go="table"],[data-go="cadeau"],[data-go="baobab"]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); A.closeGroups(); openOverlay(b.dataset.go); }));
   window.VHopen = (name, arg) => openOverlay(name, { arg });
   addEventListener('keydown', e => { if (ov && e.key === 'Escape') { e.stopImmediatePropagation(); closeOverlay(); } }, true);
-  addEventListener('popstate', () => { const r = route(location.hash); if (ov && r !== ov.name) closeOverlay({ fromHistory: true }); else if (!ov && r) openOverlay(r, { push: false, arg: routeArg(location.hash) }); });
+  addEventListener('popstate', () => { const r = route(location.hash); if (ov && r !== ov.name) { if (r) openOverlay(r, { push: false, arg: routeArg(location.hash) }); else closeOverlay({ fromHistory: true }); } else if (!ov && r) openOverlay(r, { push: false, arg: routeArg(location.hash) }); });   // Back from one overlay to another opens it
 }
 function frame(name, label) {
   const el = document.createElement('section');
