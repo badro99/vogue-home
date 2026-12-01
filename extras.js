@@ -111,6 +111,8 @@ const ROLE = {
   'set-de-table-tresse': 'mat', 'assiettes-tulipe': 'plate', 'serviette-noeud-bleu': 'fold', 'bol-tulipe': 'bowl', 'verre-pied-diamant': 'glass',
   'cuillere-goutte': 'spoon', 'cuillere-cafe-goutte': 'spoon', 'fourchette-goutte': 'cutlery', 'couteau-goutte': 'cutlery',
   'soupiere-tulipe': 'centre', 'saladier-tulipe': 'centre', 'saliere-colonne': 'centre', 'coquetier-lune': 'egg',
+  // the Pagode table, an Asian setting from the showroom: sushi plate on bamboo, chopsticks, lidded mug, crumpled bowls and the stand
+  'assiette-pagode': 'plate', 'set-de-table-bambou': 'mat', 'baguettes-bambou': 'spoon', 'coupelle-sauce': 'butter', 'gobelet-cannele': 'glass', 'mug-pagode': 'cup', 'coupe-froissee-or': 'centre', 'coupe-froissee-argent': 'centre', 'serviteur-deux-etages': 'centre', 'serviteur-table-dore': 'centre',
 };
 const MAX = { egg: 1, mat: 1, charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 1, butter: 1, glass: 2, cup: 1, cutlery: 2, spoon: 2, rest: 1, napkin: 1, fold: 1, ring: 1, runner: 1, centre: 9 };
 const LAYER = { mat: 0, runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, spoon: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, egg: 4, centre: 5, fold: 5 };
@@ -130,6 +132,8 @@ const TB = s => A.F[s].tb || A.F[s];   // what lies on the table: the overhead s
 const TABLES = [
   { id: 'tulipe', name: 'La table Tulipe', seats: 4, surface: 'marbre',
     picks: ['set-de-table-tresse', 'assiettes-tulipe', 'serviette-noeud-bleu', 'bol-tulipe', 'verre-pied-diamant', 'coquetier-lune', 'cuillere-goutte', 'cuillere-cafe-goutte', 'fourchette-goutte', 'couteau-goutte', 'soupiere-tulipe', 'saladier-tulipe', 'saliere-colonne'] },
+  { id: 'pagode', name: 'La table Pagode', seats: 2, surface: 'marbre',
+    picks: ['assiette-pagode', 'set-de-table-bambou', 'baguettes-bambou', 'coupelle-sauce', 'gobelet-cannele', 'mug-pagode', 'coupe-froissee-or', 'coupe-froissee-argent', 'serviteur-deux-etages', 'serviteur-table-dore'] },
 ];
 window.VHtables = TABLES;
 window.VHtableLines = id => {   // what to put in the selection for a whole dressed table
