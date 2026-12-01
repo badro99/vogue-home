@@ -498,7 +498,9 @@ function renderMaison() {
 
 /* ───────── grid view: a page of collection cards, each a row of its pieces ───────── */
 const gGrid = $('#gGrid');
-gGrid.innerHTML = VH.collections.map(c => { const ps = SHOWN.filter(p => p.col === c.id);
+// a collection card opens on its strongest pieces (c.lead, chosen by eye), then the rest in catalogue order
+const leadOrder = c => { const l = c.lead || [], ps = SHOWN.filter(p => p.col === c.id); return [...l.map(s => P[s]).filter(p => p && !p.hide && p.col === c.id), ...ps.filter(p => !l.includes(p.slug))]; };
+gGrid.innerHTML = VH.collections.map(c => { const ps = leadOrder(c);
   return `<div class="g-item"><div class="card" data-col="${c.id}" role="group" aria-label="${c.name}"><div class="track">${ps.map(p => `<div class="sl" data-s="${p.slug}"><img alt="${p.name}" src="${F[p.slug].src}" draggable="false"></div>`).join('')}</div>
     <button class="go" data-col="${c.id}"><span class="t" data-label="voir"></span><span class="ic" aria-hidden="true">→</span></button><span class="bar5"><i></i></span><span class="more">Glissez pour voir</span></div>
     <div class="g-info"><b>${c.name}</b><span>${ps.length} pièces</span></div></div>`; }).join('');

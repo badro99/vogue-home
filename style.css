@@ -44,6 +44,8 @@ body.focus #xp{pointer-events:none}
 .brand:hover{transform:scale(1.06)}
 /* a piece's page is open: the mark steps back, smaller and higher, so a long title runs clear beneath it */
 .brand{transform-origin:50% 0}
+body.grid .brand::before{opacity:1;transform:none}   /* the grid scrolls cards under the mark: it keeps its clearing of paper so it never sits on a picture */
+body.grid .brand::after{opacity:.9;transform:none}
 body.focus .brand{transform:scale(.68)}
 body.focus .brand:hover{transform:scale(.72)}
 /* a clearing of paper light around the mark, and a gold hairline: both rise as the pieces part around it (--near, set by app.js) */
