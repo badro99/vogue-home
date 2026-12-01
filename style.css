@@ -21,6 +21,10 @@ img{display:block;user-select:none;-webkit-user-drag:none}
 /* ───────── field ───────── */
 #shift{position:fixed;inset:0;z-index:1;will-change:transform}
 #shift.aside{box-shadow:-1px 0 0 0 var(--ink)}
+#gridPage.aside{box-shadow:-1px 0 0 0 var(--ink)}
+body.grid.focus{overflow:hidden}   /* the page moved aside must not scroll sideways or under the sheet */
+body.grid.focus::before{left:60vw}
+@media (max-width:760px){body.grid.focus::before{display:none}}
 #xp{position:absolute;left:50%;top:50%;width:calc(100vw + 2px);height:calc(100vh + 2px);translate:-50% -50%;overflow:hidden;touch-action:none;cursor:grab}
 #xp.dragging{cursor:grabbing}
 #sec{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:var(--gap);padding:118px var(--pad) 150px;width:max-content}

@@ -19,7 +19,7 @@ const famKind = p => p.fam && FAM[p.fam]?.length > 1 ? FAMS[p.fam].kind : null;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const phone = () => innerWidth <= 760;
-const body = document.body, shift = $('#shift'), xp = $('#xp'), sec = $('#sec');
+const body = document.body, gridPage = $('#gridPage'), shift = $('#shift'), xp = $('#xp'), sec = $('#sec');
 const UI = [$('#viewBtn'), $('#bar'), $('#zoom')];
 const D = RM ? 0.001 : 1;                                    // duration multiplier
 const expoIO = gsap.parseEase('expo.inOut');
@@ -376,12 +376,14 @@ function ctaHTML(maison) {
     ? `<a class="sb dark cta" href="https://wa.me/212661507462" target="_blank" rel="noopener"><span class="t" data-label="nous écrire"></span><span class="ic" aria-hidden="true">→</span></a>`
     : '';
 }
-function openPanel({ title, slug = null, maison = false, push = true }) {
+function openPanel({ title, slug = null, maison = false, push = true, col = null }) {
   const wasPushed = open?.pushed;
   if (open) closeFocus('swap');
   closeGroups(); hideCursor(); unswell(); drag.disable(); gsap.killTweensOf(sec);
   const p = slug && P[slug];
-  open = { slug, maison, mates: [], pushed: !!wasPushed, src: p ? bySlug[slug] : null };
+  const tile = col && slug && $(`.pt[data-s="${slug}"] img`, gCol);   // from a collection's page the piece flies out of its tile
+  open = { slug, maison, mates: [], pushed: !!wasPushed, src: p ? (col ? (tile ? { _img: tile } : null) : bySlug[slug]) : null, fromCol: col };
+  const mv = col ? gridPage : shift;
   const hash = maison ? '#/maison' : '#/p/' + slug;
   if (push && !wasPushed && location.hash !== hash) { history.pushState({ f: 1 }, '', hash); open.pushed = true; }
   else history.replaceState(history.state, '', hash);
@@ -396,8 +398,8 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
   gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 }); fIn.scrollTop = 0;
   const tl = focusTl = gsap.timeline();
   tl.to(UI, { y: 50, opacity: 0, duration: .5 * D, ease: 'cubic.in', pointerEvents: 'none' }, .1 * D);
-  shift.classList.add('aside');
-  tl.to(shift, { xPercent: phone() ? 100 : 60, duration: 1.5 * D, ease: expoShift }, 0);
+  mv.classList.add('aside');
+  tl.to(mv, { xPercent: phone() ? 100 : 60, duration: 1.5 * D, ease: expoShift }, 0);
   tl.from(chars, { yPercent: 110, duration: .9 * D, ease: 'power4.out', stagger: .025 * D }, .95 * D);
   if (!maison) {
     const src = open.src, first = $$('.slide img', car)[carIdx];   // the other colours wait at full size, out of the window
@@ -415,8 +417,10 @@ function openPanel({ title, slug = null, maison = false, push = true }) {
   tl.from($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .5 * D, stagger: .1 * D }, 1.5 * D);
   tl.add(() => { focusEl.focus({ preventScroll: true }); if (open) { open.ready = true; checkReveal(); } });
 }
-function focusOn(slug, { push = true } = {}) {
+function focusOn(slug, { push = true, col = null } = {}) {
   const p = P[slug]; if (!p) return;
+  col = col || (open && open.fromCol) || null;                 // a piece reached from a collection's page keeps that page behind it
+  if (col && isGrid && colId) { if (open && !open.maison && open.mates.includes(slug)) { goSlide(open.mates.indexOf(slug)); return; } openPanel({ title: p.name, slug, push, col }); return; }
   if (isGrid) setGrid(false, { quick: true });
   if (bySlug[slug].classList.contains('out')) setFilter(null, { quick: true });
   if (open && !open.maison && open.mates.includes(slug)) { goSlide(open.mates.indexOf(slug)); return; }
@@ -450,25 +454,20 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   focusEl.inert = true; fClose.inert = true; focusEl.setAttribute('aria-hidden', 'true');
   if (!mode) { if (o.pushed) { ignorePop = true; history.back(); } else history.replaceState(null, '', baseHash()); }
   const src = o.src;
-  if (o.fromCol && mode !== 'swap') {   // opened from a collection's page: the sheet folds away and that page comes back where it was
-    gsap.set(shift, { xPercent: 0 }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(fClose, { scale: 0, opacity: 0 }); gsap.set(car, { y: 0 }); gsap.set(UI, { y: 0, opacity: 1, pointerEvents: 'auto' }); body.classList.remove('focus'); shift.classList.remove('aside');
-    if (src) gsap.set(src._img, { opacity: 1, scale: 1 });
-    setGrid(true, { quick: true }); showCol(o.fromCol, { y: o.fromY, enter: false });
-    if (!RM) gsap.fromTo('#gridPage', { opacity: 0 }, { opacity: 1, duration: .45, ease: 'power2.out', clearProps: 'opacity' });
-    return;
-  }
+  const mv = o.fromCol ? gridPage : shift;
   if (mode === 'swap' || RM) {
-    gsap.set(shift, { xPercent: 0 }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(fClose, { scale: 0, opacity: 0 });
+    gsap.set(mv, { xPercent: 0 }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(fClose, { scale: 0, opacity: 0 });
     if (src) gsap.set(src._img, { opacity: 1, scale: 1 });
-    if (mode !== 'swap') { gsap.set(UI, { y: 0, opacity: 1, pointerEvents: 'auto' }); body.classList.remove('focus'); shift.classList.remove('aside'); if (!booting) drag.enable(); }
+    if (mode !== 'swap') { gsap.set(UI, { y: 0, opacity: 1, pointerEvents: 'auto' }); body.classList.remove('focus'); mv.classList.remove('aside'); if (!booting && !isGrid) drag.enable(); }
     return;
   }
   // the exact reverse of opening: the panel folds away, the field slides back the way it came, the piece flies home into its square
-  const cur = o.mates?.length ? $$('.slide img', car)[carIdx] : null, home = o.slug && bySlug[o.slug];
-  if (src && src !== home) gsap.set(src._img, { opacity: 1, scale: 1 });          // the piece first opened goes back quietly if another one is showing
+  const tileHome = o.fromCol && o.slug && $(`.pt[data-s="${o.slug}"] img`, gCol);
+  const cur = o.mates?.length ? $$('.slide img', car)[carIdx] : null, home = o.fromCol ? (tileHome ? { _img: tileHome, focus: o2 => tileHome.closest('.pt').focus(o2) } : null) : o.slug && bySlug[o.slug];
+  if (src && src._img !== home?._img) gsap.set(src._img, { opacity: 1, scale: 1 });          // the piece first opened goes back quietly if another one is showing
   const tl = gsap.timeline({ onComplete: () => {
     if (home) gsap.set(home._img, { opacity: 1, scale: 1 });
-    if (!open) { body.classList.remove('focus'); shift.classList.remove('aside'); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
+    if (!open) { body.classList.remove('focus'); mv.classList.remove('aside'); if (o.fromCol) gsap.set(mv, { clearProps: 'transform' }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
   tl.to(fClose, { scale: 0, opacity: 0, duration: .3, ease: 'power2.in' }, 0);
   tl.to($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .35, ease: 'power2.in', stagger: { each: .06, from: 'end' } }, 0);
   tl.to([marq, ctx, '#maison'], { opacity: 0, duration: .3 }, 0);
@@ -476,9 +475,9 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   tl.to($$('.c', fTitle), { yPercent: 110, duration: .5, ease: 'power3.in', stagger: { each: .015, from: 'end' } }, 0);
   if (cur) tl.to($$('.slide img', car).filter(x => x !== cur), { scale: 0, duration: .3 }, 0);
   const T = .3;                                                                   // the move starts once the panel has folded
-  tl.to(shift, { xPercent: 0, duration: 1.2, ease: 'expo.inOut' }, T);
+  tl.to(mv, { xPercent: 0, duration: 1.2, ease: 'expo.inOut' }, T);
   if (cur && home && !phone() && fIn.scrollTop < 40) {   // scrolled down to the details, the piece pops home instead                                                  // land where the square will be once the field is back
-    const off = shift.getBoundingClientRect().left, a = objRect(home._img, o.slug), b = objRect(cur, o.slug);
+    const off = mv.getBoundingClientRect().left, a = objRect(home._img, o.slug), b = objRect(cur, o.slug);
     gsap.set(home._img, { opacity: 0, scale: 1 });
     tl.to(cur, { x: a.cx - off - b.cx, y: a.cy - b.cy, scale: a.m / b.m, duration: 1.2, ease: 'expo.inOut' }, T);
   } else if (cur) {
@@ -486,10 +485,13 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
     if (home) tl.fromTo(home._img, { scale: 0, opacity: 1 }, { scale: 1, duration: .6, ease: 'back.out(1.7)' }, T + .9);
   }
   tl.to(UI, { y: 0, opacity: 1, duration: .6, ease: 'cubic.out', pointerEvents: 'auto' }, T + 1.05);
-  if (home && !isGrid && mode !== 'history') tl.add(() => { quietFocus = true; home.focus({ preventScroll: true }); quietFocus = false; }, T + 1.2);
+  if (home && (!isGrid || o.fromCol) && mode !== 'history') tl.add(() => { quietFocus = true; home.focus({ preventScroll: true }); quietFocus = false; }, T + 1.2);
 }
 fClose.onclick = () => closeFocus();
 shift.addEventListener('pointerdown', () => { if (open) closeFocus(); }, true);   // a press on the field closes, like a click outside
+let eatClick = false;                                                              // the same on a collection's page moved aside, without opening the tile under the press
+gridPage.addEventListener('pointerdown', e => { if (open?.fromCol) { eatClick = true; closeFocus(); } }, true);
+gridPage.addEventListener('click', e => { if (eatClick) { eatClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
 focusEl.inert = true; fClose.inert = true;
 
 function renderMaison() {
@@ -534,7 +536,7 @@ const cards = $$('.card', gGrid).map(card => {
 });
 // a card is a collection: clicking it (or « voir ») opens that collection, its pieces alone on the field; Back returns to the grid
 function openFromCard(card) { openCollection(card.dataset.col); }
-function openCollection(id) { hideCursor(); if (location.hash !== '#/c/' + id) history.pushState({ col: 1 }, '', '#/c/' + id); if (filter) setFilter(null, { quick: true }); if (!isGrid) setGrid(true, { quick: true }); showCol(id); }
+function openCollection(id) { hideCursor(); if (location.hash !== '#/c/' + id) history.pushState({ col: 1 }, '', '#/c/' + id); holdHash = true; try { if (filter) setFilter(null, { quick: true }); if (!isGrid) setGrid(true, { quick: true }); } finally { holdHash = false; } showCol(id); }
 /* ───────── a collection's page: its name, then every piece in a grid, best first; a piece opens its sheet ───────── */
 let colId = null;
 const gCol = $('#gCol');
@@ -555,7 +557,7 @@ function showCol(id, { y = 0, enter = true } = {}) {
   if (enter && !RM) { gsap.from($('.g-ch .ln>span', gCol), { yPercent: 110, duration: 1, ease: 'power4.out' }); gsap.from($$('.g-back, .g-n, .g-p', gCol), { opacity: 0, y: 14, duration: .8, delay: .25, ease: 'power3.out', stagger: .08 }); }
 }
 function hideCol() { if (!colId) return; colId = null; body.classList.remove('cpage'); $$('.pt', gCol).forEach(a => gio2.unobserve(a)); gCol.textContent = ''; }
-function openFromCol(slug) { const id = colId, y = scrollY; hideCursor(); holdHash = true; try { focusOn(slug); } finally { holdHash = false; } if (open) { open.fromCol = id; open.fromY = y; } }   // the #/c/ entry stays in history, so Back returns to the page
+function openFromCol(slug) { hideCursor(); focusOn(slug, { col: colId }); }
 
 $$('.card .go', gGrid).forEach(b => b.onclick = e => { e.stopPropagation(); openFromCard(b.closest('.card')); });
 const gio = new IntersectionObserver(es => es.forEach(x => { if (!x.isIntersecting || x.target._in) return; x.target._in = true;
@@ -658,7 +660,7 @@ addEventListener('popstate', () => {
   if (r.focus) { if (!open || open.slug !== r.focus) focusOn(r.focus, { push: false }); return; }
   if (r.maison) { if (!open || !open.maison) openPanel({ title: 'La maison', maison: true, push: false }); return; }
   if (open) closeFocus('history');
-  if (r.col) { if (filter) setFilter(null, { quick: true }); if (!isGrid) setGrid(true, { quick: true }); if (colId !== r.col) showCol(r.col); return; }
+  if (r.col) { holdHash = true; try { if (filter) setFilter(null, { quick: true }); if (!isGrid) setGrid(true, { quick: true }); } finally { holdHash = false; } if (colId !== r.col) showCol(r.col); else syncHash(); return; }   // the address stays on the collection while the field is put away
   if (colId) { hideCol(); scrollTo(0, 0); if (r.grid) return; }
   if ((r.filter || null) !== filter) setFilter(r.filter || null, { quick: !!r.grid });
   if (!r.filter && !!r.grid !== isGrid) setGrid(!!r.grid);
@@ -705,7 +707,7 @@ addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => {
   if (phone() !== lastPhone) { lastPhone = phone(); columns(); }
   setBounds(); moveTo(drag.x, drag.y); cards.forEach(c => c.fit());
   if (open && !open.maison) { makeCarDrag(); goSlide(carIdx, { anim: false }); }
-  if (open) { gsap.set(shift, { xPercent: phone() ? 100 : 60 }); fitTitle(); }
+  if (open) { gsap.set(open.fromCol ? gridPage : shift, { xPercent: phone() ? 100 : 60 }); fitTitle(); }
 }, 150); });
 
 /* ───────── a small handle for extras.js (the showroom clock, sound, the table, the gift finder) ───────── */
