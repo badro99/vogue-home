@@ -97,19 +97,13 @@ function splitWords(el) {   // each word in a mask, ready to rise
 /* ───────── 2 · « Dresser la table » ───────── */
 // every top-view piece knows its place at a setting; the table is drawn in centimetres and shown at real scale
 const ROLE = {
-  'sous-assiette-perlee': 'charger', 'sous-assiette-laiton': 'charger',
-  'assiette-filet-or': 'plate', 'assiette-emeraude': 'plate', 'assiette-dentelle-or': 'plate', 'assiette-fleur-noire': 'plate',
-  'assiette-creuse-zellige': 'bowl', 'assiette-creuse-emeraude': 'bowl', 'assiette-dessert-marbre': 'dessert',
-  'assiette-pain-filet-or': 'bread', 'couteaux-beurre-nacre': 'butter',
-  'verres-cristal-taille': 'glass', 'gobelets-ambre': 'glass', 'verres-the-fes': 'glass', 'verres-the-emeraude': 'glass',
-  'tasses-cafe-emeraude': 'cup', 'coupelles-porcelaine-or': 'cup',
-  'menagere-doree': 'cutlery', 'menagere-argent-perlee': 'cutlery', 'couverts-nacre': 'cutlery', 'couverts-poisson-argent': 'cutlery',
-  'porte-couteaux-laiton': 'rest', 'serviettes-lin-emeraude': 'napkin', 'ronds-serviette-laiton': 'ring',
-  'chemin-jacquard': 'runner',
-  'plat-ovale-medina': 'centre', 'plat-rond-chebka': 'centre', 'saladier-emeraude-or': 'centre', 'plateau-chebka': 'centre', 'plateau-laiton-martele': 'centre',
-  'theiere-ciselee': 'centre', 'theiere-argent-lisse': 'centre', 'cafetiere-argent': 'centre', 'sucrier-medina': 'centre', 'boite-the-laquee': 'centre',
-  'bruleparfum-vermeil': 'centre', 'carafe-soleil': 'centre', 'bougie-marbre-vert': 'centre', 'bougie-riad': 'centre',
-  'pelle-tarte-vermeil': 'centre', 'couverts-salade-vermeil': 'centre',
+  'assiette-or-brossee': 'charger', 'assiette-verre-tressee': 'charger',
+  'assiette-fleur-noire': 'plate', 'assiette-celadon': 'plate', 'assiette-rayures-noires': 'plate', 'assiette-blanche-filet-or': 'plate', 'assiettes-carrees-geometrie': 'plate',
+  'assiette-celadon-petite': 'dessert', 'assiette-dessert-blanche-or': 'dessert',
+  'tasse-celadon': 'cup', 'tasse-cafe-celadon': 'cup',
+  'menagere-filet-argent': 'cutlery', 'couverts-or-manche-noir': 'cutlery',
+  'serviette-brodee-or': 'napkin',
+  'coupe-vague-argent': 'centre', 'plateau-miroir-argent': 'centre', 'plateau-miroir-or': 'centre', 'vide-poche-corail': 'centre',
 };
 const MAX = { charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 1, butter: 1, glass: 2, cup: 1, cutlery: 2, rest: 1, napkin: 1, ring: 1, runner: 1, centre: 9 };
 const LAYER = { runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, centre: 5 };
@@ -119,7 +113,7 @@ const SLOT = { charger: [0, 21], plate: [0, 21], bowl: [0, 21], dessert: [0, 21]
 const PER_SEAT = r => r !== 'centre' && r !== 'runner';
 const GROUPS = [
   ['Assiettes', ['charger', 'plate', 'bowl', 'dessert', 'bread']],
-  ['Verres et tasses', ['glass', 'cup']],
+  ['Tasses', ['glass', 'cup']],
   ['Couverts', ['cutlery', 'butter', 'rest']],
   ['Linge', ['napkin', 'ring', 'runner']],
   ['Centre de table', ['centre']],
@@ -127,26 +121,27 @@ const GROUPS = [
 const SURFACES = [
   { id: 'chene', name: 'Chêne clair', img: 'img/s/oak-tile.webp', cm: 162 },
   { id: 'marbre', name: 'Marbre', img: 'img/s/marble-tile.webp', cm: 120 },
-  { id: 'nappe', name: 'Nappe ivoire brodée', img: 'img/s/linen-ivory.webp', cm: 32, slug: 'nappe-ivoire-brodee' },
+  { id: 'nappe', name: 'Nappe ivoire', img: 'img/s/linen-ivory.webp', cm: 32 },
 ];
-const START = { seats: 4, surface: 'nappe', picks: ['sous-assiette-laiton', 'assiette-filet-or', 'assiette-creuse-zellige', 'verres-cristal-taille', 'menagere-doree', 'serviettes-lin-emeraude', 'ronds-serviette-laiton', 'plat-ovale-medina', 'carafe-soleil', 'bougie-marbre-vert'] };
+const START = { seats: 4, surface: 'nappe', picks: ['assiette-or-brossee', 'assiette-celadon', 'assiette-celadon-petite', 'tasse-celadon', 'menagere-filet-argent', 'serviette-brodee-or', 'coupe-vague-argent'] };
 let T = null;   // { seats, surface, picks: [slug…] }
 try { T = JSON.parse(localStorage.getItem('vhTable') || 'null'); } catch (e) { }
-if (!T || !Array.isArray(T.picks)) T = JSON.parse(JSON.stringify(START));
+if (T && Array.isArray(T.picks)) T.picks = T.picks.filter(s => ROLE[s]);   // a table saved with pieces no longer sold starts over
+if (!T || !Array.isArray(T.picks) || !T.picks.length) T = JSON.parse(JSON.stringify(START));
 const saveT = () => { try { localStorage.setItem('vhTable', JSON.stringify(T)); } catch (e) { } };
-const packOf = p => /coffret de 6|lot de 6|pour 6|6 tasses|24 pièces/i.test(p.sub) || /menagere|couverts-|couteaux-beurre/.test(p.slug) ? 6 : 1;
+const packOf = p => p.pack || 1;   // only a piece sold as a set says so
 function qtyOf(slug) {
   const p = A.P[slug], r = ROLE[slug] || 'surface';
   if (!PER_SEAT(r) || r === 'surface') return { n: 1, label: '' };
   const pack = packOf(p);
   if (pack > 1) { const n = Math.ceil(T.seats / pack); return { n, label: n === 1 ? 'coffret pour 6' : `${n} coffrets de 6` }; }
-  return { n: T.seats, label: `${T.seats} × ${A.money(p.price)}` };
+  return { n: T.seats, label: `${T.seats} × ${p.price == null ? 'sur demande' : A.money(p.price)}` };
 }
 function lines() {
   const out = T.picks.filter(s => A.P[s]).map(s => ({ slug: s, ...qtyOf(s) }));
   const surf = SURFACES.find(x => x.id === T.surface);
   if (surf?.slug) out.push({ slug: surf.slug, n: 1, label: '' });
-  return out.map(l => ({ ...l, sum: A.P[l.slug].price * l.n }));
+  return out.map(l => ({ ...l, sum: A.P[l.slug].price == null ? null : A.P[l.slug].price * l.n }));
 }
 function dims(n) { return { L: n <= 2 ? 110 : (n / 2) * 72 + 26, W: 104 }; }
 
@@ -231,12 +226,13 @@ function buildTable() {
     $$('.seats [data-n]', el).forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === T.seats));
     $$('.surf [data-s]', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.s === T.surface));
     $$('.tb-it', el).forEach(b => { const s = b.dataset.s, on = T.picks.includes(s); b.setAttribute('aria-pressed', on); const q = qtyOf(s); $('.pr', b).textContent = q.label ? `${q.label}` : A.money(A.P[s].price); });
-    const ls = lines(), tot = ls.reduce((a, l) => a + l.sum, 0);
-    $('.tot', el).textContent = A.money(tot);
+    const ls = lines(), tot = ls.reduce((a, l) => a + (l.sum || 0), 0), ask = ls.some(l => l.sum == null);
+    const totTxt = ask ? (tot ? A.money(tot) + ' + sur demande' : 'Prix sur demande') : A.money(tot);
+    $('.tot', el).textContent = totTxt;
     $('.cnt', el).textContent = `${T.seats} convives · ${ls.length} pièce${ls.length > 1 ? 's' : ''}`;
     const msg = `Bonjour, voici la table que j’ai dressée sur votre site, pour ${T.seats} convives :\n` +
       ls.map(l => `· ${A.P[l.slug].name}${l.n > 1 || PER_SEAT(ROLE[l.slug] || '') ? ` × ${l.n}${packOf(A.P[l.slug]) > 1 ? ' coffret' + (l.n > 1 ? 's' : '') : ''}` : ''} : ${A.money(l.sum)}`).join('\n') +
-      `\nTotal : ${A.money(tot)}.\nPouvez-vous me la préparer ?`;
+      `\n${ask ? 'Pouvez-vous me donner les prix et ' : 'Total : ' + A.money(tot) + '.\nPouvez-vous '}me la préparer ?`;
     $('.tb-wa', el).href = WA + encodeURIComponent(msg);
     $('.tb-add', el).disabled = !ls.length;
     saveT();
@@ -277,20 +273,21 @@ const QS = [
   { q: 'Quel budget ?', k: 'budget', o: [['500', 'Moins de 500 MAD'], ['1000', '500 à 1 000 MAD'], ['2500', '1 000 à 2 500 MAD'], ['bon', 'Un bon d’achat']] },
 ];
 const W8 = {   // which collections suit each occasion; a little chance on top so two visits don't give the same three
-  mariage: { couverts: 3, assiettes: 3, verrerie: 2, chariots: 2, the: 1 },
-  omra: { the: 3, bougies: 2, assiettes: 1 },
-  anniv: { baobab: 3, bougies: 2, verrerie: 2 },
-  maison: { bougies: 2, baobab: 2, verrerie: 2, chariots: 1, the: 1 },
+  mariage: { service: 3, assiettes: 3, couverts: 2, verrerie: 2, tasses: 1 },
+  omra: { tasses: 3, deco: 2, service: 2 },
+  anniv: { deco: 3, verrerie: 2, tasses: 2 },
+  maison: { deco: 3, service: 2, verrerie: 2, assiettes: 1 },
 };
 const RANGE = { 500: [0, 500], 1000: [500, 1000], 2500: [1000, 2500] };
 const WHEN_TXT = { mariage: 'pour un mariage', omra: 'pour un retour de la Omra', anniv: 'pour un anniversaire', maison: 'pour une crémaillère' };
 const BONS = [500, 1000, 1500];
 function suggest(ans, round = 0) {
   const [lo, hi] = RANGE[ans.budget];
-  let pool = Object.values(A.P).filter(p => p.price >= lo && p.price <= hi && p.slug !== 'nappe-ivoire-brodee');
-  if (pool.length < 3) pool = Object.values(A.P).sort((a, b) => Math.abs(a.price - hi) - Math.abs(b.price - hi)).slice(0, 12);
+  const inBudget = Object.values(A.P).filter(p => p.price != null && p.price >= lo && p.price <= hi);
+  // few pieces carry a price yet: the ones without one ("prix sur demande") fill in, after those known to fit the budget
+  const pool = inBudget.length >= 3 ? inBudget : inBudget.concat(Object.values(A.P).filter(p => p.price == null));
   const seed = s => { let h = 2166136261 ^ round; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
-  const score = p => (W8[ans.when][p.col] || 0) + seed(p.slug) * 1.6;
+  const score = p => (W8[ans.when][p.col] || 0) + seed(p.slug) * 1.6 + (p.price != null ? 6 : 0);
   const ranked = pool.map(p => [p, score(p)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   const out = [], cols = new Set();
   for (const p of ranked) { if (out.length === 3) break; if (!cols.has(p.col)) { out.push(p); cols.add(p.col); } }
@@ -335,26 +332,82 @@ function buildGift() {
       gsap.from($$('.gf-card .sq img', body), { scale: 0, duration: .7, ease: 'back.out(1.7)', stagger: .1, delay: .35, clearProps: 'transform' });
       gsap.from([$('.note', body), $('.gf-end', body)], { opacity: 0, y: 14, duration: .6, stagger: .08, delay: .6 }); }
   }
-  function bon() {   // the gift card: chosen here, ordered and paid with the showroom on WhatsApp
+  function bon() {   // the gift card: the shop's real card and envelope, drawn so the amount can change; ordered on WhatsApp
     st.textContent = 'Bon d’achat';
-    let amount = 1000;
+    let amount = 1000, closed = false, flipped = false;
+    const band = Array.from({ length: 10 }, (_, i) => `<span${i % 2 ? ' class="mi"' : ''}>VOGUE HOME</span>`).join('');
     body.innerHTML = `<h2 class="q r">Un bon d’achat, ${WHEN_TXT[ans.when]}</h2>
-      <p class="gf-lede">Ils choisiront eux-mêmes leurs pièces. Choisissez le montant.</p>
-      <div class="gf-bons" role="radiogroup" aria-label="Montant du bon">${BONS.map(v => `<button type="button" class="gf-bon" role="radio" data-v="${v}"><span class="mk" aria-hidden="true"></span><span class="lb">Bon d’achat</span><span class="am">${A.money(v)}</span><span class="vh">Vogue Home · Tanger</span></button>`).join('')}</div>
-      <div class="gf-end"><a class="sb dark r gf-bon-wa" target="_blank" rel="noopener"><span class="t" data-label="commander le bon sur WhatsApp"></span><span class="ic" aria-hidden="true">→</span></a>
-        <button type="button" class="see">voir plutôt des idées</button><button type="button" class="restart">recommencer</button></div>`;
+      <div class="bk">
+        <div class="bk-stage" aria-hidden="true">
+          <div class="bk-card"><div class="bk-flip">
+            <div class="bk-face bk-front"><div class="bk-band">${band}</div>
+              <p class="bk-t">BON<br>D’ACHAT</p><svg class="bk-sw" viewBox="0 0 60 12"><path d="M2 8 C 12 1, 22 1, 31 6 S 50 11, 58 3" /></svg>
+              <div class="bk-val"><b class="bk-n"></b><sup>Dhs</sup></div>
+              <p class="bk-so"><span><i></i>Voguehome_tanger</span><span><i></i>Vogue home</span></p></div>
+            <div class="bk-face bk-back"><p>VOGUE HOME</p></div>
+          </div></div>
+          <div class="bk-pocket"></div>
+          <div class="bk-flap"></div>
+          <div class="bk-ribbon"><span>${'VOGUE HOME · '.repeat(8)}</span></div>
+          <div class="bk-bow"><i class="t1"></i><i class="t2"></i><i class="l1"></i><i class="l2"></i><i class="kn"></i></div>
+          <div class="bk-seal"><span>VOGUE HOME</span></div>
+        </div>
+        <div class="bk-side">
+          <p class="gf-lede">Ils choisiront eux-mêmes leurs pièces. Choisissez le montant.</p>
+          <div class="bk-ams" role="radiogroup" aria-label="Montant du bon">${BONS.map(v => `<button type="button" class="bk-am" role="radio" data-v="${v}">${v}<sup>Dhs</sup></button>`).join('')}</div>
+          <p class="bk-tg"><button type="button" class="bk-wrap">voir l’emballage</button><button type="button" class="bk-turn">retourner la carte</button></p>
+          <p class="note">Remis dans son enveloppe scellée, noué du ruban Vogue Home.</p>
+          <div class="gf-end"><a class="sb dark r gf-bon-wa" target="_blank" rel="noopener"><span class="t" data-label="commander le bon sur WhatsApp"></span><span class="ic" aria-hidden="true">→</span></a>
+            <button type="button" class="see">voir plutôt des idées</button><button type="button" class="restart">recommencer</button></div>
+        </div>
+      </div>`;
     A.rollAll(body);
+    const stage = $('.bk-stage', body), card = $('.bk-card', stage), flip = $('.bk-flip', stage), n = $('.bk-n', stage);
+    const flap = $('.bk-flap', stage), seal = $('.bk-seal', stage), rib = $('.bk-ribbon', stage), bow = $('.bk-bow', stage);
+    const IN = 64, SHUT = 83;   // % of its own height the card sinks: a dip to change the amount, all the way in to close the envelope
     const sync = () => {
-      $$('.gf-bon', body).forEach(b => b.setAttribute('aria-checked', +b.dataset.v === amount));
+      $$('.bk-am', body).forEach(b => b.setAttribute('aria-checked', +b.dataset.v === amount));
       $('.gf-bon-wa', body).href = WA + encodeURIComponent(`Bonjour, je souhaite offrir un bon d’achat Vogue Home de ${A.money(amount)}, ${WHEN_TXT[ans.when]}.\nComment puis-je le commander ?`);
+      $('.bk-wrap', body).textContent = closed ? 'sortir la carte' : 'voir l’emballage';
+      $('.bk-turn', body).hidden = closed;
     };
-    $$('.gf-bon', body).forEach(b => b.onclick = () => { amount = +b.dataset.v; sync(); if (!RM) gsap.fromTo(b, { scale: .97 }, { scale: 1, duration: .5, ease: 'back.out(2)', clearProps: 'transform' }); });
+    const showNum = () => { n.textContent = amount; };
+    function setClosed(c) {
+      closed = c; sync();
+      if (c && flipped) { flipped = false; gsap.to(flip, { rotateY: 0, duration: .4 }); }
+      const tl = gsap.timeline({ defaults: { ease: 'power3.inOut' } });
+      if (c) {
+        tl.to(card, { yPercent: SHUT, duration: .7 })
+          .fromTo(flap, { rotateX: -178, autoAlpha: 1 }, { rotateX: 0, duration: .6, ease: 'power2.out' }, '-=.15')
+          .fromTo(seal, { scale: 0, autoAlpha: 1 }, { scale: 1, duration: .55, ease: 'back.out(2.2)' }, '-=.1')
+          .fromTo(rib, { scaleY: 0, autoAlpha: 1 }, { scaleY: 1, duration: .55, ease: 'power2.out' }, '-=.25')
+          .fromTo(bow, { scale: 0, rotate: -30, autoAlpha: 1 }, { scale: 1, rotate: 0, duration: .6, ease: 'back.out(1.8)' }, '-=.2');
+      } else {
+        tl.to([bow, seal], { scale: 0, duration: .3, ease: 'power2.in' })
+          .to(rib, { scaleY: 0, duration: .3, ease: 'power2.in' }, '<')
+          .to(flap, { rotateX: -178, duration: .45, ease: 'power2.in' })
+          .set([flap, seal, rib, bow], { autoAlpha: 0 })
+          .to(card, { yPercent: 0, duration: .7, ease: 'power3.out' });
+      }
+      if (RM) tl.progress(1);
+    }
+    gsap.set([flap, seal, rib, bow], { autoAlpha: 0 });
+    $$('.bk-am', body).forEach(b => b.onclick = () => {
+      const v = +b.dataset.v; if (v === amount) return; amount = v; sync();
+      if (RM) return showNum();
+      if (closed) { showNum(); gsap.fromTo(seal, { scale: .85 }, { scale: 1, duration: .5, ease: 'back.out(3)' }); return; }
+      gsap.timeline().to(card, { yPercent: IN, duration: .38, ease: 'power2.in', onComplete: showNum }).to(card, { yPercent: 0, duration: .6, ease: 'back.out(1.4)' });
+    });
+    $('.bk-wrap', body).onclick = () => setClosed(!closed);
+    const turn = () => { if (closed) return; flipped = !flipped; gsap.to(flip, { rotateY: flipped ? 180 : 0, duration: RM ? 0 : .8, ease: 'power3.inOut' }); };
+    $('.bk-turn', body).onclick = turn; card.onclick = turn;
     $('.see', body).onclick = () => { ans.budget = '2500'; round = 0; out(result); };
     $('.restart', body).onclick = () => { round = 0; out(() => ask(0)); };
-    sync();
+    showNum(); sync();
     if (!RM) { gsap.from(splitWords($('.q', body)), { yPercent: 110, duration: .8, ease: 'power4.out', stagger: .04 });
-      gsap.from($$('.gf-bon', body), { y: 50, rotate: (i) => [-4, 0, 4][i], opacity: 0, duration: .9, ease: 'power3.out', stagger: .1, delay: .15, clearProps: 'transform,opacity' });
-      gsap.from([$('.gf-lede', body), $('.gf-end', body)], { opacity: 0, y: 14, duration: .6, stagger: .08, delay: .5 }); }
+      gsap.from(stage, { y: 40, opacity: 0, duration: .9, ease: 'power3.out', delay: .1 });
+      gsap.fromTo(card, { yPercent: IN }, { yPercent: 0, duration: 1, ease: 'power3.out', delay: .55 });
+      gsap.from($$('.bk-side > *', body), { opacity: 0, y: 14, duration: .6, stagger: .07, delay: .4 }); }
   }
   el._enter = () => ask(0);
   return el;
