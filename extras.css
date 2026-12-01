@@ -155,8 +155,6 @@ body.ov-open #bar,body.ov-open .viewBtn{visibility:hidden}
 }
 /* the gift card: the shop's real card (green and cream, lattice, value box) in its teal envelope, blue seal, printed ribbon */
 .bk{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:center;max-width:1120px}
-.bk-stage{position:relative;width:100%;max-width:600px;aspect-ratio:600/520;container-type:inline-size;perspective:1400px}
-.bk-card{position:absolute;left:8%;width:84%;top:3%;aspect-ratio:2.05;cursor:pointer;z-index:1}
 .bk-flip{position:absolute;inset:0;transform-style:preserve-3d}
 .bk-face{position:absolute;inset:0;border-radius:.5cqw;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 .2cqw .6cqw rgba(0,0,0,.18)}
 .bk-front{background:
@@ -182,28 +180,6 @@ body.ov-open #bar,body.ov-open .viewBtn{visibility:hidden}
   radial-gradient(120% 90% at 50% 40%,#1c6140,#0e4129 70%)}
 .bk-back p{margin:0;font:400 7.2cqw/1 "Marcellus",serif;letter-spacing:.03em;background:linear-gradient(180deg,#f4dc93,#d4ad55 55%,#f0d58a);-webkit-background-clip:text;background-clip:text;color:transparent}
 /* the envelope: pearl teal, a pocket the card stands in, a flap that closes over it */
-.bk-pocket,.bk-flap{position:absolute;left:3%;width:94%;border-radius:.6cqw}
-.bk-pocket{bottom:2%;height:57%;z-index:2;background:
-  radial-gradient(90% 70% at 20% 10%,rgba(255,255,255,.22),transparent 60%),
-  radial-gradient(80% 90% at 85% 100%,rgba(0,40,40,.25),transparent 60%),
-  linear-gradient(165deg,#47a99b,#2d897c 50%,#247a6e);box-shadow:0 1.6cqw 3cqw -1.2cqw rgba(10,50,45,.55),inset 0 1px 0 rgba(255,255,255,.35)}
-.bk-pocket::after{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(100deg,rgba(255,255,255,.04) 0 2px,transparent 2px 5px);mix-blend-mode:overlay}
-.bk-flap{top:41%;height:30%;z-index:3;transform-origin:50% 0;background:linear-gradient(175deg,#51b3a5,#33917f 70%);clip-path:polygon(0 0,100% 0,100% 22%,53% 97%,50% 100%,47% 97%,0 22%);filter:drop-shadow(0 .3cqw .4cqw rgba(0,40,35,.35))}
-.bk-seal{position:absolute;z-index:5;left:50%;top:63%;width:15cqw;height:15cqw;margin:-7.5cqw 0 0 -7.5cqw;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  background:radial-gradient(70% 70% at 35% 30%,#2f86bd,#1b6699 60%,#155583);box-shadow:inset 0 0 0 1.1cqw #1b6699,inset 0 0 0 calc(1.1cqw + 1px) #fff,0 .4cqw .9cqw rgba(0,30,60,.35)}
-.bk-seal span{font:400 1.7cqw/1 "Marcellus",serif;letter-spacing:.04em;color:#fff}
-.bk-ribbon{position:absolute;z-index:4;left:17%;top:41%;bottom:2%;width:4.4cqw;transform-origin:50% 0;overflow:hidden;
-  background:linear-gradient(90deg,#c9a78d,#ecd4c0 35%,#f6e4d4 50%,#dcbba3 75%,#c4a088);box-shadow:0 .2cqw .4cqw rgba(60,30,10,.25)}
-.bk-ribbon span{position:absolute;left:50%;top:0;transform:translateX(-50%);writing-mode:vertical-rl;white-space:nowrap;font:400 1.45cqw/1 "Marcellus",serif;letter-spacing:.08em;color:#a8834a}
-.bk-bow{position:absolute;z-index:6;left:calc(17% + 2.2cqw);top:48%;width:0;height:0}
-.bk-bow i{position:absolute;display:block;background:linear-gradient(90deg,#c9a78d,#efd9c6 45%,#d9b79f 80%,#c4a088);box-shadow:0 .2cqw .5cqw rgba(60,30,10,.28)}
-.bk-bow .l1,.bk-bow .l2{width:10cqw;height:5.6cqw;top:-4.4cqw;border-radius:50%;background:transparent;box-shadow:none;border:2.3cqw solid #e5c9b2;border-color:#ecd5c1 #d6b49b #c9a78d #e8cfba}
-.bk-bow .l1{right:.6cqw;transform:rotate(18deg)}
-.bk-bow .l2{left:.6cqw;transform:rotate(-18deg)}
-.bk-bow .t1,.bk-bow .t2{width:4cqw;height:16cqw;top:0;clip-path:polygon(0 0,100% 0,100% 100%,50% 90%,0 100%)}
-.bk-bow .t1{right:-.6cqw;transform:rotate(24deg);transform-origin:50% 0}
-.bk-bow .t2{left:-.6cqw;transform:rotate(-14deg);transform-origin:50% 0}
-.bk-bow .kn{width:4.2cqw;height:3.6cqw;left:-2.1cqw;top:-1.8cqw;border-radius:1cqw}
 .bk-side .gf-lede{margin-bottom:22px}
 .bk-ams{display:flex;gap:12px;flex-wrap:wrap}
 .bk-am{position:relative;padding:14px 18px 12px;border-radius:12px;background:#f6e7bd;border:1px solid rgba(120,92,36,.3);font:800 26px/1 "Montserrat",sans-serif;letter-spacing:-.02em;color:#2a2520;opacity:.55}
@@ -218,3 +194,27 @@ body.ov-open #bar,body.ov-open .viewBtn{visibility:hidden}
   .bk-stage{max-width:520px;margin:0 auto}
   .bk-am{font-size:21px;padding:12px 14px 10px}
 }
+/* the envelope: two photographs of the shop's own envelope (flap open, sealed and tied), registered on one canvas */
+.bk-stage{position:relative;width:100%;max-width:620px;container-type:inline-size;perspective:1600px}
+.bk-stage img{position:absolute;display:block;pointer-events:none;user-select:none;-webkit-user-select:none}
+.bk-ground{position:absolute;height:7%;border-radius:50%;background:radial-gradient(closest-side,rgba(40,48,40,.34),rgba(40,48,40,0));filter:blur(6px);z-index:0}
+.bk-flap{position:absolute;z-index:1;transform-origin:50% 100%;transform-style:preserve-3d;--b:1}
+.bk-flap.over{z-index:5}
+.bk-fo,.bk-fc{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;filter:brightness(var(--b))}
+.bk-fc{transform:rotateX(180deg);clip-path:polygon(0 0,100% 0,50% var(--tip,100%))}
+.bk-card{position:absolute;aspect-ratio:2.05;cursor:pointer;z-index:2;perspective:1400px}
+.bk-front-env{inset:0;width:100%;height:100%;z-index:3}
+.bk-inside{inset:0;width:100%;height:100%;z-index:1}
+.bk-lip{position:absolute;height:3.2%;translate:0 -100%;z-index:2;pointer-events:none;background:linear-gradient(to top,rgba(10,40,34,.22),rgba(10,40,34,0))}
+.bk-closed{position:absolute;inset:0;z-index:6;pointer-events:none}
+.bk-closed>img{inset:0;width:100%;height:100%}
+.bk-ribbon{filter:drop-shadow(0 .25cqw .35cqw rgba(10,40,34,.35))}
+.bk-seal{filter:drop-shadow(0 .15cqw .25cqw rgba(0,20,50,.35))}
+/* the card is printed paper: a faint grain and a lit top edge */
+.bk-face::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.16;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.bk-face{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 .3cqw .9cqw rgba(0,0,0,.2)}
+@media (max-width:860px){
+  .bk-stage{max-width:520px;margin:0 auto}
+}
+.bk-stage{margin-top:7%}

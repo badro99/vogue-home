@@ -19,7 +19,7 @@ function init() {
   shopClock();
   overlays();
   const r = route(firstHash);
-  if (r) setTimeout(() => openOverlay(r, { push: false }), 60);   // after app.js has settled its own hash
+  if (r) setTimeout(() => openOverlay(r, { push: false, arg: routeArg(firstHash) }), 60);   // after app.js has settled its own hash
 }
 
 /* ───────── 1 · the showroom on Tanger time ───────── */
@@ -53,12 +53,14 @@ window.VHshop = shopState;   // for tests
 
 /* ───────── overlays: the table and the gift finder share a frame ───────── */
 let ov = null;   // { name, el, pushed }
-const ROUTES = { table: '#/table', cadeau: '#/cadeau' };
+const ROUTES = { table: '#/table', cadeau: '#/cadeau', baobab: '#/baobab' };
+const routeArg = h => (h || '').replace(/^#\/?/, '').split('/')[1] || null;
 const route = h => { const m = (h || '').replace(/^#\/?/, '').split('/')[0]; return ROUTES[m] ? m : null; };
 function overlays() {
-  $$('[data-go="table"],[data-go="cadeau"]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); A.closeGroups(); openOverlay(b.dataset.go); }));
+  $$('[data-go="table"],[data-go="cadeau"],[data-go="baobab"]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); A.closeGroups(); openOverlay(b.dataset.go); }));
+  window.VHopen = (name, arg) => openOverlay(name, { arg });
   addEventListener('keydown', e => { if (ov && e.key === 'Escape') { e.stopImmediatePropagation(); closeOverlay(); } }, true);
-  addEventListener('popstate', () => { const r = route(location.hash); if (ov && r !== ov.name) closeOverlay({ fromHistory: true }); else if (!ov && r) openOverlay(r, { push: false }); });
+  addEventListener('popstate', () => { const r = route(location.hash); if (ov && r !== ov.name) closeOverlay({ fromHistory: true }); else if (!ov && r) openOverlay(r, { push: false, arg: routeArg(location.hash) }); });
 }
 function frame(name, label) {
   const el = document.createElement('section');
@@ -68,17 +70,18 @@ function frame(name, label) {
   $('.ov-x', el).onclick = () => closeOverlay();
   return el;
 }
-function openOverlay(name, { push = true } = {}) {
+function openOverlay(name, { push = true, arg = null } = {}) {
   if (ov) { if (ov.name === name) return; closeOverlay({ quiet: true }); }
   if (A.open) A.closeFocus('swap');
   A.hideCursor();
-  const el = name === 'table' ? buildTable() : buildGift();
+  const el = name === 'table' ? buildTable() : name === 'cadeau' ? buildGift()
+    : window.VHov[name]({ frame, splitWords, A, close: then => { closeOverlay({ quiet: true }); history.replaceState(null, '', A.isGrid ? '#/boutique' : '#/'); then?.(); } });
   ov = { name, el, pushed: false };
   if (push && location.hash !== ROUTES[name]) { history.pushState({ ov: 1 }, '', ROUTES[name]); ov.pushed = true; }
   else history.replaceState(history.state, '', ROUTES[name]);
   document.body.classList.add('ov-open');
   gsap.fromTo(el, { clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0% 0 0 0)', duration: .9 * D, ease: 'expo.inOut' });
-  el._enter?.();
+  el._enter?.(arg);
   setTimeout(() => $('.ov-x', el)?.focus({ preventScroll: true }), 50);
 }
 function closeOverlay({ fromHistory = false, quiet = false } = {}) {
@@ -280,6 +283,8 @@ const W8 = {   // which collections suit each occasion; a little chance on top s
 };
 const RANGE = { 500: [0, 500], 1000: [500, 1000], 2500: [1000, 2500] };
 const WHEN_TXT = { mariage: 'pour un mariage', omra: 'pour un retour de la Omra', anniv: 'pour un anniversaire', maison: 'pour une crémaillère' };
+// the envelope photographs and where the body, mouth, flap and seal sit on them (fractions of the canvas; gen/envelope.py)
+const ENV = {"open": "img/bon/env-open.webp?v=1", "w": 1600, "h": 1181, "body": [0.0082, 0.3301, 0.9909, 0.9842], "mouth": 0.3593, "flap": 0.4307, "tip": 0.4307, "seal": [0.5005, 0.7608, 0.0731], "plain": "img/bon/env-plain.webp?v=1", "seal_img": "img/bon/env-seal.webp?v=1", "ribbon": "img/bon/env-ribbon.webp?v=1"};
 const BONS = [500, 1000, 1500];
 function suggest(ans, round = 0) {
   const [lo, hi] = RANGE[ans.budget];
@@ -332,71 +337,80 @@ function buildGift() {
       gsap.from($$('.gf-card .sq img', body), { scale: 0, duration: .7, ease: 'back.out(1.7)', stagger: .1, delay: .35, clearProps: 'transform' });
       gsap.from([$('.note', body), $('.gf-end', body)], { opacity: 0, y: 14, duration: .6, stagger: .08, delay: .6 }); }
   }
-  function bon() {   // the gift card: the shop's real card and envelope, drawn so the amount can change; ordered on WhatsApp
+  function bon() {   // the gift card in the shop's real envelope, photographed open and sealed; the flap folds down for real; ordered on WhatsApp
     st.textContent = 'Bon d’achat';
     let amount = 1000, closed = false, flipped = false;
+    const E = ENV, bw = E.body[2] - E.body[0], fold = E.body[1], fh = E.flap;
     const band = Array.from({ length: 10 }, (_, i) => `<span${i % 2 ? ' class="mi"' : ''}>VOGUE HOME</span>`).join('');
+    const p = v => (v * 100).toFixed(3) + '%';
     body.innerHTML = `<h2 class="q r">Un bon d’achat, ${WHEN_TXT[ans.when]}</h2>
       <div class="bk">
-        <div class="bk-stage" aria-hidden="true">
-          <div class="bk-card"><div class="bk-flip">
+        <div class="bk-stage" aria-hidden="true" style="aspect-ratio:${E.w}/${E.h}">
+          <i class="bk-ground" style="left:${p(E.body[0] + bw * .02)};width:${p(bw * .96)};top:${p(E.body[3] - .035)}"></i>
+          <div class="bk-flap" style="left:${p(E.body[0])};width:${p(bw)};top:${p(fold - fh)};height:${p(fh)};--tip:${p(E.tip / fh)}">
+            <div class="bk-fo"><img src="${E.open}" alt="" style="width:${p(1 / bw)};height:${p(1 / fh)};left:${p(-E.body[0] / bw)};top:${p(-(fold - fh) / fh)}"></div>
+            <div class="bk-fc"><img src="${E.plain}" alt="" style="width:${p(1 / bw)};height:${p(1 / fh)};left:${p(-E.body[0] / bw)};top:${p(-fold / fh)}"></div>
+          </div>
+          <div class="bk-card" style="left:${p(E.body[0] + bw * .06)};width:${p(bw * .88)};top:${p(E.mouth)}"><div class="bk-flip">
             <div class="bk-face bk-front"><div class="bk-band">${band}</div>
               <p class="bk-t">BON<br>D’ACHAT</p><svg class="bk-sw" viewBox="0 0 60 12"><path d="M2 8 C 12 1, 22 1, 31 6 S 50 11, 58 3" /></svg>
               <div class="bk-val"><b class="bk-n"></b><sup>Dhs</sup></div>
               <p class="bk-so"><span><i></i>Voguehome_tanger</span><span><i></i>Vogue home</span></p></div>
             <div class="bk-face bk-back"><p>VOGUE HOME</p></div>
           </div></div>
-          <div class="bk-pocket"></div>
-          <div class="bk-flap"></div>
-          <div class="bk-ribbon"><span>${'VOGUE HOME · '.repeat(8)}</span></div>
-          <div class="bk-bow"><i class="t1"></i><i class="t2"></i><i class="l1"></i><i class="l2"></i><i class="kn"></i></div>
-          <div class="bk-seal"><span>VOGUE HOME</span></div>
+          <img class="bk-inside" src="${E.open}" alt="" style="clip-path:inset(${p(fold - .004)} 0 ${p(1 - E.mouth - .004)} 0)">
+          <img class="bk-front-env" src="${E.open}" alt="" style="clip-path:inset(${p(E.mouth)} 0 0 0)">
+          <i class="bk-lip" style="left:${p(E.body[0])};width:${p(bw)};top:${p(E.mouth)}"></i>
+          <div class="bk-closed"><img class="bk-plain" src="${E.plain}" alt=""><img class="bk-ribbon" src="${E.ribbon}" alt=""><img class="bk-seal" src="${E.seal_img}" alt="" style="transform-origin:${p(E.seal[0])} ${p(E.seal[1])}"></div>
         </div>
         <div class="bk-side">
           <p class="gf-lede">Ils choisiront eux-mêmes leurs pièces. Choisissez le montant.</p>
           <div class="bk-ams" role="radiogroup" aria-label="Montant du bon">${BONS.map(v => `<button type="button" class="bk-am" role="radio" data-v="${v}">${v}<sup>Dhs</sup></button>`).join('')}</div>
           <p class="bk-tg"><button type="button" class="bk-wrap">voir l’emballage</button><button type="button" class="bk-turn">retourner la carte</button></p>
-          <p class="note">Remis dans son enveloppe scellée, noué du ruban Vogue Home.</p>
+          <p class="note bk-note"></p>
           <div class="gf-end"><a class="sb dark r gf-bon-wa" target="_blank" rel="noopener"><span class="t" data-label="commander le bon sur WhatsApp"></span><span class="ic" aria-hidden="true">→</span></a>
             <button type="button" class="see">voir plutôt des idées</button><button type="button" class="restart">recommencer</button></div>
         </div>
       </div>`;
     A.rollAll(body);
     const stage = $('.bk-stage', body), card = $('.bk-card', stage), flip = $('.bk-flip', stage), n = $('.bk-n', stage);
-    const flap = $('.bk-flap', stage), seal = $('.bk-seal', stage), rib = $('.bk-ribbon', stage), bow = $('.bk-bow', stage);
-    const IN = 64, SHUT = 83;   // % of its own height the card sinks: a dip to change the amount, all the way in to close the envelope
+    const flap = $('.bk-flap', stage), plain = $('.bk-plain', stage), seal = $('.bk-seal', stage), rib = $('.bk-ribbon', stage), note = $('.bk-note', body);
+    const OUT = -74, IN = 4;   // card position, % of its own height from the envelope's mouth
+    const fmt = v => v.toLocaleString('fr-FR').replace(/\s/g, ' ');
     const sync = () => {
       $$('.bk-am', body).forEach(b => b.setAttribute('aria-checked', +b.dataset.v === amount));
       $('.gf-bon-wa', body).href = WA + encodeURIComponent(`Bonjour, je souhaite offrir un bon d’achat Vogue Home de ${A.money(amount)}, ${WHEN_TXT[ans.when]}.\nComment puis-je le commander ?`);
       $('.bk-wrap', body).textContent = closed ? 'sortir la carte' : 'voir l’emballage';
       $('.bk-turn', body).hidden = closed;
+      note.textContent = closed ? `Bon de ${fmt(amount)} Dhs, scellé et noué.` : 'Remis dans son enveloppe scellée, nouée du ruban Vogue Home.';
     };
     const showNum = () => { n.textContent = amount; };
+    const fold3d = { a: 0 };   // flap angle: 0 open (standing up), 180 folded down over the pocket
+    const drawFlap = () => { gsap.set(flap, { rotateX: -fold3d.a }); flap.style.setProperty('--b', (1 - Math.sin(fold3d.a / 180 * Math.PI) * .3).toFixed(3)); flap.classList.toggle('over', fold3d.a > 2); };
+    let tl = null;
     function setClosed(c) {
-      closed = c; sync();
-      if (c && flipped) { flipped = false; gsap.to(flip, { rotateY: 0, duration: .4 }); }
-      const tl = gsap.timeline({ defaults: { ease: 'power3.inOut' } });
+      closed = c; sync(); tl?.kill();
+      tl = gsap.timeline();
       if (c) {
-        tl.to(card, { yPercent: SHUT, duration: .7 })
-          .fromTo(flap, { rotateX: -178, autoAlpha: 1 }, { rotateX: 0, duration: .6, ease: 'power2.out' }, '-=.15')
-          .fromTo(seal, { scale: 0, autoAlpha: 1 }, { scale: 1, duration: .55, ease: 'back.out(2.2)' }, '-=.1')
-          .fromTo(rib, { scaleY: 0, autoAlpha: 1 }, { scaleY: 1, duration: .55, ease: 'power2.out' }, '-=.25')
-          .fromTo(bow, { scale: 0, rotate: -30, autoAlpha: 1 }, { scale: 1, rotate: 0, duration: .6, ease: 'back.out(1.8)' }, '-=.2');
+        if (flipped) { flipped = false; tl.to(flip, { rotateY: 0, duration: .45, ease: 'power3.inOut' }); }
+        tl.to(card, { yPercent: IN, duration: .7, ease: 'power3.inOut' })
+          .to(fold3d, { a: 180, duration: .85, ease: 'power2.inOut', onUpdate: drawFlap }, '-=.1')
+          .set(plain, { opacity: 1 })
+          .fromTo(seal, { opacity: 0, scale: 1.1 }, { opacity: 1, scale: 1, duration: .5, ease: 'power3.out' }, '+=.05')   // pressed on
+          .fromTo(rib, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: .7, ease: 'power2.out' }, '-=.15');           // then tied
       } else {
-        tl.to([bow, seal], { scale: 0, duration: .3, ease: 'power2.in' })
-          .to(rib, { scaleY: 0, duration: .3, ease: 'power2.in' }, '<')
-          .to(flap, { rotateX: -178, duration: .45, ease: 'power2.in' })
-          .set([flap, seal, rib, bow], { autoAlpha: 0 })
-          .to(card, { yPercent: 0, duration: .7, ease: 'power3.out' });
+        tl.to([rib, seal], { opacity: 0, duration: .35, ease: 'power1.inOut' })
+          .set(plain, { opacity: 0 })
+          .to(fold3d, { a: 0, duration: .75, ease: 'power2.inOut', onUpdate: drawFlap }, '-=.05')
+          .to(card, { yPercent: OUT, duration: .8, ease: 'power3.out' }, '-=.12');
       }
       if (RM) tl.progress(1);
     }
-    gsap.set([flap, seal, rib, bow], { autoAlpha: 0 });
+    gsap.set(card, { yPercent: OUT }); gsap.set([plain, seal, rib], { opacity: 0 }); drawFlap();
     $$('.bk-am', body).forEach(b => b.onclick = () => {
       const v = +b.dataset.v; if (v === amount) return; amount = v; sync();
-      if (RM) return showNum();
-      if (closed) { showNum(); gsap.fromTo(seal, { scale: .85 }, { scale: 1, duration: .5, ease: 'back.out(3)' }); return; }
-      gsap.timeline().to(card, { yPercent: IN, duration: .38, ease: 'power2.in', onComplete: showNum }).to(card, { yPercent: 0, duration: .6, ease: 'back.out(1.4)' });
+      if (RM || closed) return showNum();
+      gsap.timeline().to(card, { yPercent: IN, duration: .38, ease: 'power2.in', onComplete: showNum }).to(card, { yPercent: OUT, duration: .6, ease: 'power3.out' });
     });
     $('.bk-wrap', body).onclick = () => setClosed(!closed);
     const turn = () => { if (closed) return; flipped = !flipped; gsap.to(flip, { rotateY: flipped ? 180 : 0, duration: RM ? 0 : .8, ease: 'power3.inOut' }); };
@@ -406,7 +420,7 @@ function buildGift() {
     showNum(); sync();
     if (!RM) { gsap.from(splitWords($('.q', body)), { yPercent: 110, duration: .8, ease: 'power4.out', stagger: .04 });
       gsap.from(stage, { y: 40, opacity: 0, duration: .9, ease: 'power3.out', delay: .1 });
-      gsap.fromTo(card, { yPercent: IN }, { yPercent: 0, duration: 1, ease: 'power3.out', delay: .55 });
+      gsap.fromTo(card, { yPercent: IN }, { yPercent: OUT, duration: 1, ease: 'power3.out', delay: .55 });
       gsap.from($$('.bk-side > *', body), { opacity: 0, y: 14, duration: .6, stagger: .07, delay: .4 }); }
   }
   el._enter = () => ask(0);
