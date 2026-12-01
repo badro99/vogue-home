@@ -1,9 +1,8 @@
 /* Vogue Home · extras
-   Four things found on Awwwards sites and made for a Tangier tableware shop:
+   Three things found on Awwwards sites and made for a Tangier tableware shop:
    1. the showroom, open or closed, on Tanger time (Latente's live clock)
-   2. an opt-in sound: porcelain, crystal and brass answer when a piece opens (Dirty Hands' "Sound")
-   3. « Dresser la table »: set a real table, at real scale, and send it to the shop (nobody in the trade does this)
-   4. « Idées cadeaux »: three questions, three pieces (Buly's diagnostic, for the shop's gift trade)
+   2. « Dresser la table »: set a real table, at real scale, and send it to the shop (nobody in the trade does this)
+   3. « Idées cadeaux »: three questions, three pieces (Buly's diagnostic, for the shop's gift trade)
    Loaded before app.js; everything waits for app.js to say it is ready. */
 (() => {
 'use strict';
@@ -17,7 +16,6 @@ addEventListener('vh:ready', () => { A = window.VHapp; init(); }, { once: true }
 
 function init() {
   shopClock();
-  sound();
   overlays();
   const r = route(firstHash);
   if (r) setTimeout(() => openOverlay(r, { push: false }), 60);   // after app.js has settled its own hash
@@ -51,64 +49,6 @@ function shopClock() {
   tick(); setInterval(tick, 15000);
 }
 window.VHshop = shopState;   // for tests
-
-/* ───────── 2 · sound, off until asked for ───────── */
-let ctx = null, soundOn = false;
-try { soundOn = localStorage.getItem('vhSound') === '1'; } catch (e) { }
-const ac = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
-function ring(parts, { gain = .16, decay = 1, pan = 0 } = {}) {   // a struck object: a few sine partials, each dying at its own rate
-  if (!soundOn) return;
-  const c = ac(), t = c.currentTime + .005, out = c.createGain(); out.gain.value = gain;
-  let node = out; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); out.connect(p); node = p; }
-  node.connect(c.destination);
-  for (const [f, a, d] of parts) {
-    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .003); g.gain.exponentialRampToValueAtTime(.0001, t + d * decay);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + d * decay + .05);
-  }
-}
-function thud({ gain = .22, pan = 0 } = {}) {   // linen, wax, wood: a soft knock, filtered noise
-  if (!soundOn) return;
-  const c = ac(), t = c.currentTime + .005, n = Math.floor(c.sampleRate * .12), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-  s.buffer = b; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = gain;
-  s.connect(f); f.connect(g);
-  if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(c.destination); } else g.connect(c.destination);
-  s.start(t);
-}
-function material(p) {
-  const s = p.slug, k = p.col;
-  if (/nappe|serviettes|chemin|boite|bougie-nuit|bougie-trois|coffret|diffuseur|travertin|marbre-vert/.test(s)) return 'soft';
-  if (k === 'verrerie' || k === 'baobab' || /verres|cristal|perle|cloche/.test(s)) return 'crystal';
-  if (k === 'assiettes' || /tasses|coupelles|riad/.test(s)) return 'porcelain';
-  return 'metal';   // théières, plateaux, couverts, chariots, laiton, argent
-}
-function strike(slug, { gain = 1, pan = 0 } = {}) {
-  const p = A.P[slug]; if (!p) return;
-  const size = clamp(A.F[slug]?.cm || p.cm, 6, 60), pitch = Math.sqrt(20 / size), m = material(p);
-  if (m === 'porcelain') ring([[2350 * pitch, 1, .55], [2350 * pitch * 2.32, .45, .32], [2350 * pitch * 4.1, .18, .2]], { gain: .14 * gain, pan });
-  else if (m === 'crystal') ring([[2900 * pitch, 1, 1.7], [2900 * pitch * 1.0045, .8, 1.7], [2900 * pitch * 2.71, .3, .8], [2900 * pitch * 5.2, .12, .4]], { gain: .1 * gain, pan });
-  else if (m === 'metal') ring([[1250 * pitch, 1, 1.3], [1250 * pitch * 2.76, .55, .9], [1250 * pitch * 5.4, .28, .5], [1250 * pitch * 8.9, .12, .3]], { gain: .09 * gain, pan });
-  else thud({ gain: .25 * gain, pan });
-}
-let lastCheers = 0;
-function cheers() {   // two glasses touch: the selection grew (once, however many pieces arrive together)
-  if (Date.now() - lastCheers < 600) return; lastCheers = Date.now();
-  ring([[3100, 1, 1.4], [3114, .7, 1.4], [8400, .2, .3]], { gain: .08, pan: -.2 });
-  setTimeout(() => ring([[3350, 1, 1.6], [3366, .7, 1.6], [9000, .2, .3]], { gain: .08, pan: .2 }), 85);
-}
-function sound() {
-  const b = document.createElement('button');
-  b.id = 'snd'; b.type = 'button';
-  b.innerHTML = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="tx"></span>';
-  document.body.appendChild(b);
-  const sync = () => { b.setAttribute('aria-pressed', soundOn); b.classList.toggle('on', soundOn); $('.tx', b).textContent = soundOn ? 'son' : 'son coupé'; b.setAttribute('aria-label', soundOn ? 'Couper le son' : 'Activer le son'); };
-  b.onclick = () => { soundOn = !soundOn; try { localStorage.setItem('vhSound', soundOn ? '1' : '0'); } catch (e) { } sync(); if (soundOn) ring([[2900, 1, 1.4], [2913, .8, 1.4], [7850, .2, .4]], { gain: .09 }); };
-  sync();
-  addEventListener('vh:open', e => strike(e.detail.slug));
-  addEventListener('vh:add', cheers);
-}
 
 /* ───────── overlays: the table and the gift finder share a frame ───────── */
 let ov = null;   // { name, el, pushed }
@@ -153,7 +93,7 @@ function splitWords(el) {   // each word in a mask, ready to rise
   return $$('.c', el);
 }
 
-/* ───────── 3 · « Dresser la table » ───────── */
+/* ───────── 2 · « Dresser la table » ───────── */
 // every top-view piece knows its place at a setting; the table is drawn in centimetres and shown at real scale
 const ROLE = {
   'sous-assiette-perlee': 'charger', 'sous-assiette-laiton': 'charger',
@@ -281,8 +221,7 @@ function buildTable() {
     if (animate && !RM) {
       const seats = made.map(g => g.filter(d => !only || d.dataset.s === only).map(d => d.firstChild)).filter(g => g.length);
       seats.forEach((g, i) => {
-        gsap.fromTo(g, { y: -18, scale: 1.14, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: .55, ease: 'power3.out', stagger: .06, delay: (only ? 0 : .5) + i * (only ? .07 : .14),
-          onStart: () => { if (soundOn) strike(g[0].parentElement.dataset.s, { gain: .5, pan: (i / Math.max(1, seats.length - 1)) - .5 }); } });
+        gsap.fromTo(g, { y: -18, scale: 1.14, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: .55, ease: 'power3.out', stagger: .06, delay: (only ? 0 : .5) + i * (only ? .07 : .14) });
       });
     }
     sync();
@@ -331,7 +270,7 @@ function buildTable() {
   return el;
 }
 
-/* ───────── 4 · « Idées cadeaux » ───────── */
+/* ───────── 3 · « Idées cadeaux » ───────── */
 const QS = [
   { q: 'C’est pour qui ?', k: 'who', o: [['maman', 'Une maman'], ['maries', 'Des jeunes mariés'], ['amie', 'Une amie qui reçoit'], ['hote', 'Un hôte, pour le remercier'], ['moi', 'Pour moi']] },
   { q: 'Pour quelle occasion ?', k: 'when', o: [['mariage', 'Un mariage'], ['aid', 'L’Aïd'], ['maison', 'Une crémaillère'], ['anniv', 'Un anniversaire'], ['plaisir', 'Juste pour faire plaisir']] },
