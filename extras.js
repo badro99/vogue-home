@@ -107,20 +107,35 @@ const ROLE = {
   'menagere-filet-argent': 'cutlery', 'couverts-or-manche-noir': 'cutlery',
   'serviette-brodee-or': 'napkin',
   'coupe-vague-argent': 'centre', 'plateau-miroir-argent': 'centre', 'plateau-miroir-or': 'centre', 'vide-poche-corail': 'centre',
+  // the Tulipe table, as the showroom sets it (TABLES below): front-shot pieces lay out their overhead shot, A.F[slug].tb
+  'set-de-table-tresse': 'mat', 'assiettes-tulipe': 'plate', 'serviette-noeud-bleu': 'fold', 'bol-tulipe': 'bowl', 'verre-pied-diamant': 'glass',
+  'cuillere-goutte': 'spoon', 'cuillere-cafe-goutte': 'spoon', 'fourchette-goutte': 'cutlery', 'couteau-goutte': 'cutlery',
+  'soupiere-tulipe': 'centre', 'saladier-tulipe': 'centre', 'saliere-colonne': 'centre',
 };
-const MAX = { charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 1, butter: 1, glass: 2, cup: 1, cutlery: 2, rest: 1, napkin: 1, ring: 1, runner: 1, centre: 9 };
-const LAYER = { runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, centre: 5 };
+const MAX = { mat: 1, charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 1, butter: 1, glass: 2, cup: 1, cutlery: 2, spoon: 2, rest: 1, napkin: 1, fold: 1, ring: 1, runner: 1, centre: 9 };
+const LAYER = { mat: 0, runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, spoon: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, centre: 5, fold: 5 };
 // where each role sits at a place setting, in cm: x to the diner's right, y in from the table edge
-const SLOT = { charger: [0, 21], plate: [0, 21], bowl: [0, 21], dessert: [0, 21], bread: [-19, 39], butter: [-19, 39], glass: [[16, 39], [26, 34]],
-  cup: [27, 24], cutlery: [[22, 21], [28, 21]], rest: [22, 36], napkin: [-23, 21], ring: [-23, 21] };
+const SLOT = { mat: [0, 20], charger: [0, 21], plate: [0, 21], bowl: [-16, 42], dessert: [0, 21], bread: [-19, 39], butter: [-19, 39], glass: [[16, 39], [26, 34]],
+  cup: [27, 24], cutlery: [[22, 21], [28, 21]], spoon: [[-28, 21], [-22, 21]], rest: [22, 36], napkin: [-23, 21], fold: [0, 21], ring: [-23, 21] };
 const PER_SEAT = r => r !== 'centre' && r !== 'runner';
 const GROUPS = [
   ['Assiettes', ['charger', 'plate', 'bowl', 'dessert', 'bread']],
   ['Tasses', ['glass', 'cup']],
-  ['Couverts', ['cutlery', 'butter', 'rest']],
-  ['Linge', ['napkin', 'ring', 'runner']],
+  ['Couverts', ['cutlery', 'spoon', 'butter', 'rest']],
+  ['Linge', ['mat', 'napkin', 'fold', 'ring', 'runner']],
   ['Centre de table', ['centre']],
 ];
+const TB = s => A.F[s].tb || A.F[s];   // what lies on the table: the overhead shot when the piece is photographed from the front
+// tables dressed at the showroom, ready to load: #/table/<id> opens one
+const TABLES = [
+  { id: 'tulipe', name: 'La table Tulipe', seats: 4, surface: 'marbre',
+    picks: ['set-de-table-tresse', 'assiettes-tulipe', 'serviette-noeud-bleu', 'bol-tulipe', 'verre-pied-diamant', 'cuillere-goutte', 'cuillere-cafe-goutte', 'fourchette-goutte', 'couteau-goutte', 'soupiere-tulipe', 'saladier-tulipe', 'saliere-colonne'] },
+];
+window.VHtables = TABLES;
+window.VHtableLines = id => {   // what to put in the selection for a whole dressed table
+  const t = TABLES.find(x => x.id === id);
+  return t ? t.picks.filter(s => A.P[s]).map(s => ({ slug: s, n: PER_SEAT(ROLE[s]) ? t.seats : 1 })) : [];
+};
 const SURFACES = [
   { id: 'chene', name: 'Chêne clair', img: 'img/s/oak-tile.webp', cm: 162 },
   { id: 'marbre', name: 'Marbre', img: 'img/s/marble-tile.webp', cm: 120 },
@@ -154,7 +169,8 @@ function buildTable() {
     <header class="tb-h"><p class="k">Composer</p><h2 class="h">Dressez votre table</h2>
       <p class="sub">Chaque pièce posée à sa vraie taille. Choisissez, la table se dresse, le showroom prépare.</p>
       <div class="ctl"><div class="seg seats" role="group" aria-label="Convives">${[2, 4, 6, 8].map(n => `<button type="button" data-n="${n}">${n}</button>`).join('')}<span class="lb">convives</span></div>
-      <div class="seg surf" role="group" aria-label="La table">${SURFACES.map(s => `<button type="button" data-s="${s.id}" title="${s.name}"><i style="background-image:url(${s.img})"></i><span>${s.name}</span></button>`).join('')}</div></div>
+      <div class="seg surf" role="group" aria-label="La table">${SURFACES.map(s => `<button type="button" data-s="${s.id}" title="${s.name}"><i style="background-image:url(${s.img})"></i><span>${s.name}</span></button>`).join('')}</div>
+      <div class="seg sets" role="group" aria-label="Tables du showroom">${TABLES.filter(t => t.picks.every(s => A.P[s])).map(t => `<button type="button" data-t="${t.id}">${t.name}</button>`).join('')}<span class="lb">dressée au showroom</span></div></div>
     </header>
     <div class="tb-stage"><div class="tb-rot"><div class="tb-table"></div></div></div>
     <aside class="tb-tray" aria-label="Les pièces">${GROUPS.map(([g, roles]) => `<h3>${g}</h3><div class="tb-list">${Object.keys(ROLE).filter(s => roles.includes(ROLE[s]) && A.P[s]).map(s => `<button type="button" class="tb-it" data-s="${s}"><span class="th"><img alt="" src="${A.F[s].src}"></span><span class="nm">${A.P[s].name}</span><span class="pr"></span><span class="ck" aria-hidden="true"></span></button>`).join('')}</div>`).join('')}
@@ -179,7 +195,7 @@ function buildTable() {
     table.dataset.surface = s.id;
   }
   function pieceEl(slug, cx, cy, rotDeg, layer) {   // centred on (cx, cy) cm, at real size
-    const f = A.F[slug], m = Math.max(f.w, f.h), long = f.cm * k * (1 + 2 * (f.pad || 0));
+    const f = TB(slug), m = Math.max(f.w, f.h), long = f.cm * k * (1 + 2 * (f.pad || 0));
     const w = long * f.w / m, h = long * f.h / m;
     const d = document.createElement('div');
     d.className = 'tb-pc'; d.dataset.s = slug;
@@ -210,11 +226,11 @@ function buildTable() {
     const centre = (byRole.centre || []);
     if (byRole.runner) made.push([pieceEl(byRole.runner[0], L / 2, W / 2, 90, LAYER.runner)]);
     if (centre.length) {   // the centre pieces share the middle line, biggest in the middle
-      const sizes = centre.map(s => A.F[s].cm), gap = 6, total = sizes.reduce((a, b) => a + b, 0) + gap * (centre.length - 1);
+      const sizes = centre.map(s => TB(s).cm), gap = 6, total = sizes.reduce((a, b) => a + b, 0) + gap * (centre.length - 1);
       const order = centre.map((s, i) => [s, sizes[i]]).sort((a, b) => b[1] - a[1]);
       const row = []; order.forEach(([s], i) => (i % 2 ? row.push(s) : row.unshift(s)));
       let x = L / 2 - Math.min(total, L - 20) / 2; const squeeze = Math.min(1, (L - 20) / total);
-      made.push(row.map(s => { const c = A.F[s].cm * squeeze; const pc = pieceEl(s, x + c / 2, W / 2, 0, LAYER.centre); x += c + gap * squeeze; return pc; }));
+      made.push(row.map(s => { const c = TB(s).cm * squeeze; const pc = pieceEl(s, x + c / 2, W / 2, 0, LAYER.centre); x += c + gap * squeeze; return pc; }));
     }
     made.flat().forEach(d => table.appendChild(d));
     if (animate && !RM) {
@@ -228,6 +244,7 @@ function buildTable() {
   function sync() {
     $$('.seats [data-n]', el).forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === T.seats));
     $$('.surf [data-s]', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.s === T.surface));
+    $$('.sets [data-t]', el).forEach(b => { const t = TABLES.find(x => x.id === b.dataset.t); b.setAttribute('aria-pressed', t.picks.length === T.picks.length && t.picks.every(s => T.picks.includes(s))); });
     $$('.tb-it', el).forEach(b => { const s = b.dataset.s, on = T.picks.includes(s); b.setAttribute('aria-pressed', on); const q = qtyOf(s); $('.pr', b).textContent = q.label ? `${q.label}` : A.money(A.P[s].price); });
     const ls = lines(), tot = ls.reduce((a, l) => a + (l.sum || 0), 0), ask = ls.some(l => l.sum == null);
     const totTxt = ask ? (tot ? A.money(tot) + ' + sur demande' : 'Prix sur demande') : A.money(tot);
@@ -257,10 +274,18 @@ function buildTable() {
   $$('.tb-it', el).forEach(b => b.onclick = () => toggle(b.dataset.s));
   $$('.seats [data-n]', el).forEach(b => b.onclick = () => { if (T.seats === +b.dataset.n) return; T.seats = +b.dataset.n; layout({ animate: true }); });
   $$('.surf [data-s]', el).forEach(b => b.onclick = () => { T.surface = b.dataset.s; fit(); sync(); if (!RM) gsap.fromTo(table, { filter: 'brightness(1.12)' }, { filter: 'brightness(1)', duration: .6 }); });
+  const dress = id => {   // load a table the showroom dressed: its pieces, its seats, its surface
+    const t = TABLES.find(x => x.id === id);
+    if (!t || !t.picks.every(s => A.P[s])) return false;
+    T = { seats: t.seats, surface: t.surface, picks: t.picks.slice() };
+    return true;
+  };
+  $$('.sets [data-t]', el).forEach(b => b.onclick = () => { if (dress(b.dataset.t)) layout({ animate: true }); });
   $('.tb-clear', el).onclick = () => { const all = $$('.tb-pc img', table); T.picks = []; if (RM || !all.length) layout(); else gsap.to(all, { y: -12, opacity: 0, duration: .3, stagger: .008, onComplete: () => layout() }); sync(); };
   $('.tb-add', el).onclick = () => { lines().forEach(l => A.addToCart(l.slug, l.n)); A.toast('Votre table est dans la sélection'); };
   const ro = new ResizeObserver(() => layout()); ro.observe(stage);
-  el._enter = () => {
+  el._enter = arg => {
+    if (arg) dress(arg);
     const words = splitWords($('.h', el));
     if (!RM) { gsap.from(words, { yPercent: 110, duration: .9, ease: 'power4.out', stagger: .05, delay: .45 });
       gsap.from([$('.k', el), $('.sub', el), $('.ctl', el), $('.tb-tray', el), $('.tb-bar', el)], { y: 20, opacity: 0, duration: .7, ease: 'power3.out', stagger: .06, delay: .55 });

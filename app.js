@@ -35,7 +35,7 @@ document.addEventListener('load', e => { if (e.target instanceof HTMLImageElemen
 let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
-try { F = await (await fetch('img/f/index.json?v=8')).json(); }   // versioned with data.js: a cached list without a new piece would break it
+try { F = await (await fetch('img/f/index.json?v=9')).json(); }   // versioned with data.js: a cached list without a new piece would break it
 catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.img; return [p.slug, { src: i.src, w: i.w, h: i.h, pad: 0, cm: p.cmTop || p.cm }]; })); }
 
 /* real size: share of a square box taken by the object's longest side (a 17 cm bowl ≈ 43 %, like Palmer) */
@@ -238,14 +238,31 @@ function buildCarousel(p) {   // one piece per page: no carousel of the whole co
   return mates;
 }
 const waOrder = p => 'https://wa.me/212661507462?text=' + encodeURIComponent(p.price == null ? `Bonjour, je souhaite commander : ${p.name}. Quel est son prix ?` : `Bonjour, je souhaite commander : ${p.name} (${money(p.price)}).`);
+function together(p) {   // « Achetés ensemble »: a piece from a table the showroom dressed shows the whole table, every piece a link
+  const t = p.table && window.VHtables?.find(x => x.id === p.table);
+  const ss = t ? t.picks.filter(s => P[s] && F[s]) : [];
+  if (ss.length < 2) return '';
+  return `<div class="together"><p class="tg-lb">Achetés ensemble</p><p class="tg-sub">${t.name}, dressée au showroom pour ${t.seats} convives</p>
+    <div class="tg-list">${ss.map(s => `<a class="tg-it${s === p.slug ? ' here' : ''}" href="#/p/${s}" data-s="${s}"${s === p.slug ? ' aria-current="true"' : ''}><span class="th"><img alt="" src="${F[s].src}"></span><span class="nm">${P[s].name}</span><span class="pr">${s === p.slug ? 'cette pièce' : money(P[s].price)}</span></a>`).join('')}</div>
+    <div class="tg-bt"><button type="button" class="sb dark r tg-add"><span class="t" data-label="ajouter toute la table"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r to-table" href="#/table/${t.id}"><span class="t" data-label="voir la table dressée"></span><span class="ic" aria-hidden="true">→</span></a></div></div>`;
+}
 function renderInfo(p) {   // first screen: price, line, two ways to buy. Second screen, on scroll: the words and the details
   const btns = wa => `<button class="sb dark r add"><span class="t" data-label="ajouter à la sélection"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="${wa}"></span><span class="ic" aria-hidden="true">→</span></a>`;
   setCtx(p);
   ctas.innerHTML = btns(innerWidth <= 1300 ? 'WhatsApp' : 'commander sur WhatsApp');
   const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="#/baobab/${p.wall}">voir sur le mur Baobab</a>`]] : []), ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']].concat(p.ref ? [['Réf.', p.ref]] : []);
   fInfo.innerHTML = `${p.more ? `<div class="set"><p class="set-lb">Dans le coffret</p>${[{ ...p.img, label: p.name, cm: p.cm }, ...p.more].map(m => `<figure><img src="${m.src}" alt="${m.label}" loading="lazy" style="aspect-ratio:${m.w}/${m.h};width:calc(min(78%, 520px) * ${(m.cm || p.cm) / p.cm * m.w / Math.max(m.w, m.h)})"><figcaption>${m.label}</figcaption></figure>`).join('')}</div>` : ''}<p class="lb">Détails</p><p class="ds">${p.desc.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ')}</p>
-    <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+    <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${together(p)}`;
+  $$('.tg-it .th img', fInfo).forEach(im => place(im, im.closest('.tg-it').dataset.s, .78));
+  $$('.tg-it', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); if (a.dataset.s !== p.slug) focusOn(a.dataset.s); });
+  $$('.tg-add', fInfo).forEach(b => b.onclick = () => {   // the whole table, as dressed: one of each centre piece, the rest for every seat
+    const t = window.VHtables.find(x => x.id === p.table);
+    window.VHtableLines(t.id).forEach(l => addToCart(l.slug, l.n));
+    toast(`${t.name} · ajoutée à votre sélection`); flyToBag();
+  });
+  if ($('.together', fInfo)) rollAll($('.together', fInfo));
   $$('.to-wall', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('baobab', p.wall), 120); });
+  $$('.to-table', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('table', p.table), 120); });
   rollAll(ctas);
   $$('.add', focusEl).forEach(b => { b.onclick = () => { addToCart(p.slug, 1); flyToBag(); }; });
   fKicker.textContent = C[p.col].name; fKicker.href = '#/c/' + p.col;

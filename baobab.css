@@ -40,4 +40,4 @@
   .bb-cap,.bb-foot{width:calc(100% - 32px)}
   .bb-cap{flex-direction:column;gap:2px}
 }
-.to-wall{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.to-wall,.to-table{color:var(--green);text-decoration:underline;text-underline-offset:3px}
