@@ -115,6 +115,10 @@ const ROLE = {
   // the Moucharabieh table, as the showroom sets it: greige lattice porcelain on gold-bee mats, smoky flutes, the ribbed decanter
   'assiettes-moucharabieh': 'plate', 'bol-moucharabieh': 'bowl', 'flute-ombre-fumee': 'glass', 'soupiere-moucharabieh': 'centre', 'carafe-cotelee': 'centre',
   'assiette-pagode': 'plate', 'set-de-table-bambou': 'mat', 'baguettes-bambou': 'spoon', 'coupelle-sauce': 'butter', 'gobelet-cannele': 'glass', 'mug-pagode': 'cup', 'coupe-froissee-or': 'centre', 'coupe-froissee-argent': 'centre', 'serviteur-deux-etages': 'centre', 'serviteur-table-dore': 'centre',
+  // the Casse-Noisette table, as the showroom sets it: soldier plates, the cut flute, black cutlery, paper napkins; the Sucre d'orge cups for the builder
+  'assiette-casse-noisette': 'plate', 'assiette-dessert-casse-noisette': 'dessert', 'flute-taillee': 'glass', 'couverts-noirs': 'cutlery', 'serviettes-casse-noisette': 'napkin',
+  'saliere-poivriere-casse-noisette': 'centre', 'presentoir-casse-noisette': 'centre', 'plat-soldat-casse-noisette': 'centre',
+  'tasse-sucre-dorge-roi': 'cup', 'tasse-sucre-dorge-cor': 'cup', 'tasse-sucre-dorge-tambour': 'cup', 'tasse-sucre-dorge-couronne-tambour': 'cup', 'tasse-sucre-dorge-couronne-trompette': 'cup',
 };
 const MAX = { egg: 1, mat: 1, charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 1, butter: 1, glass: 2, cup: 1, cutlery: 2, spoon: 2, rest: 1, napkin: 1, fold: 1, ring: 1, runner: 1, centre: 9 };
 const LAYER = { mat: 0, runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, spoon: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, egg: 4, centre: 5, fold: 5 };
@@ -138,6 +142,8 @@ const TABLES = [
     picks: ['assiettes-moucharabieh', 'bol-moucharabieh', 'flute-ombre-fumee', 'soupiere-moucharabieh', 'carafe-cotelee'] },
   { id: 'pagode', name: 'La table Pagode', seats: 2, surface: 'marbre',
     picks: ['assiette-pagode', 'set-de-table-bambou', 'baguettes-bambou', 'coupelle-sauce', 'gobelet-cannele', 'mug-pagode', 'coupe-froissee-or', 'coupe-froissee-argent', 'serviteur-deux-etages', 'serviteur-table-dore'] },
+  { id: 'casse-noisette', name: 'La table Casse-Noisette', seats: 4, surface: 'chene',
+    picks: ['assiette-casse-noisette', 'assiette-dessert-casse-noisette', 'flute-taillee', 'couverts-noirs', 'serviettes-casse-noisette', 'saliere-poivriere-casse-noisette', 'presentoir-casse-noisette', 'plat-soldat-casse-noisette'] },
 ];
 window.VHtables = TABLES;
 window.VHtableLines = id => {   // what to put in the selection for a whole dressed table
