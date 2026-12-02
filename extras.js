@@ -113,7 +113,7 @@ const ROLE = {
   'soupiere-tulipe': 'centre', 'saladier-tulipe': 'centre', 'saliere-colonne': 'centre', 'coquetier-lune': 'egg',
   // the Pagode table, an Asian setting from the showroom: sushi plate on bamboo, chopsticks, lidded mug, crumpled bowls and the stand
   // the Moucharabieh table, as the showroom sets it: greige lattice porcelain on gold-bee mats, smoky flutes, the ribbed decanter
-  'assiettes-moucharabieh': 'plate', 'bol-moucharabieh': 'bowl', 'flute-ombre-fumee': 'glass', 'soupiere-moucharabieh': 'centre', 'carafe-cotelee': 'centre',
+  'set-de-table-abeilles': 'mat', 'assiettes-moucharabieh': 'plate', 'bol-moucharabieh': 'bowl', 'flute-ombre-fumee': 'glass', 'couverts-oeillet': 'cutlery', 'soupiere-moucharabieh': 'centre', 'carafe-cotelee': 'centre', 'plateau-vague-argent': 'centre',
   'assiette-pagode': 'plate', 'set-de-table-bambou': 'mat', 'baguettes-bambou': 'spoon', 'coupelle-sauce': 'butter', 'gobelet-cannele': 'glass', 'mug-pagode': 'cup', 'coupe-froissee-or': 'centre', 'coupe-froissee-argent': 'centre', 'serviteur-deux-etages': 'centre', 'serviteur-table-dore': 'centre',
   // the Casse-Noisette table, as the showroom sets it: soldier plates, the cut flute, black cutlery, paper napkins; the Sucre d'orge cups for the builder
   'assiette-casse-noisette': 'plate', 'assiette-dessert-casse-noisette': 'dessert', 'flute-taillee': 'glass', 'couverts-noirs': 'cutlery', 'serviettes-casse-noisette': 'napkin',
@@ -139,7 +139,7 @@ const TABLES = [
   { id: 'tulipe', name: 'La table Tulipe', seats: 4, surface: 'marbre',
     picks: ['set-de-table-tresse', 'assiettes-tulipe', 'serviette-noeud-bleu', 'bol-tulipe', 'verre-pied-diamant', 'coquetier-lune', 'cuillere-goutte', 'cuillere-cafe-goutte', 'fourchette-goutte', 'couteau-goutte', 'soupiere-tulipe', 'saladier-tulipe', 'saliere-colonne'] },
   { id: 'moucharabieh', name: 'La table Moucharabieh', seats: 4, surface: 'chene',
-    picks: ['assiettes-moucharabieh', 'bol-moucharabieh', 'flute-ombre-fumee', 'soupiere-moucharabieh', 'carafe-cotelee'] },
+    picks: ['set-de-table-abeilles', 'assiettes-moucharabieh', 'bol-moucharabieh', 'flute-ombre-fumee', 'couverts-oeillet', 'soupiere-moucharabieh', 'carafe-cotelee', 'plateau-vague-argent'] },
   { id: 'pagode', name: 'La table Pagode', seats: 2, surface: 'marbre',
     picks: ['assiette-pagode', 'set-de-table-bambou', 'baguettes-bambou', 'coupelle-sauce', 'gobelet-cannele', 'mug-pagode', 'coupe-froissee-or', 'coupe-froissee-argent', 'serviteur-deux-etages', 'serviteur-table-dore'] },
   { id: 'casse-noisette', name: 'La table Casse-Noisette', seats: 4, surface: 'chene',
