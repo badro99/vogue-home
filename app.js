@@ -656,23 +656,25 @@ function showCol(id, { y = 0, enter = true } = {}) {
   body.classList.add('cpage'); $('#gridPage').setAttribute('aria-hidden', 'false'); scrollTo(0, y); syncHash(); titleSync(); hdrSync(true);
   if (enter && !RM) { gsap.from($('.g-ch .ln>span', gCol), { yPercent: 110, duration: 1, ease: 'power4.out' }); gsap.from($$('.g-back, .g-n, .g-p', gCol), { opacity: 0, y: 14, duration: .8, delay: .25, ease: 'power3.out', stagger: .08 }); }
 }
-function hideCol() { if (!colId) return; colId = null; hdrSync(); body.classList.remove('cpage'); $$('.pt', gCol).forEach(a => gio2.unobserve(a)); gCol.textContent = ''; }
-/* on a collection's page the header steps away once you scroll; the title stays pinned at the top and shrinks, the pieces slide under it */
+function hideCol() { if (!colId) return; colId = null; hdrSync(); body.classList.remove('cpage'); $$('.pt', gCol).forEach(a => gio2.unobserve(a)); gCol.textContent = ''; titleSync(); }
+/* on the boutique and on a collection's page the header steps away once you scroll; the title stays pinned at the top and shrinks, the cards slide under it */
 let hdrOff = false;
 const navEl = $('#nav'), vbEl = $('#viewBtn');
 function hdrSync(force) {
-  const off = !!(colId && isGrid && !open && scrollY > 40);
+  const off = !!(isGrid && !open && scrollY > 40);
   if (off === hdrOff && !force) return; hdrOff = off;
   const v = { autoAlpha: off ? 0 : 1, y: off ? -28 : 0, duration: RM ? 0 : .55, ease: 'power3.out', overwrite: 'auto' };
   gsap.to(navEl, v); if (!open) gsap.to(vbEl, v);
 }
 function titleSync() {
-  const h = colId && $('.g-ch', gCol); if (!h) return;
-  const start = $('.g-pin', gCol).getBoundingClientRect().top + scrollY, p = Math.min(1, Math.max(0, (scrollY - start) / 240));   // the pin marks where the title would sit unstuck
-  h.style.setProperty('--k', (1 - (phone() ? .3 : .52) * p).toFixed(3)); h.classList.toggle('stuck', p > 0);
+  if (!isGrid) return;
+  const h = colId ? $('.g-ch', gCol) : $('#gHead'), pin = colId ? $('.g-pin', gCol) : $('#gPin'); if (!h || !pin) return;
+  const start = pin.getBoundingClientRect().top + scrollY, p = Math.min(1, Math.max(0, (scrollY - start) / 240));   // the pin marks where the title would sit unstuck
+  const shrink = colId ? (phone() ? .3 : .52) : (phone() ? .35 : .6);   // the boutique's title runs on two lines: it gets smaller, so the pinned band stays about as tall as a collection's
+  h.style.setProperty('--k', (1 - shrink * p).toFixed(3)); h.classList.toggle('stuck', p > 0);
 }
 let colRaf = 0;
-addEventListener('scroll', () => { if (!colId || colRaf) return; colRaf = requestAnimationFrame(() => { colRaf = 0; hdrSync(); titleSync(); }); }, { passive: true });
+addEventListener('scroll', () => { if (!isGrid || colRaf) return; colRaf = requestAnimationFrame(() => { colRaf = 0; hdrSync(); titleSync(); }); }, { passive: true });
 function openFromCol(slug) { hideCursor(); focusOn(slug, { col: colId }); }
 
 $$('.card .go', gGrid).forEach(b => b.onclick = e => { e.stopPropagation(); openFromCard(b.closest('.card')); });
@@ -689,7 +691,7 @@ function setGrid(on, { quick = false } = {}) {
     drag.disable(); unswell(); gsap.killTweensOf(sec);
     const go = () => {
       items.forEach(e => e._shown = false); gsap.set(items.map(e => e._img), { scale: 0 });
-      body.classList.add('grid'); $('#gridPage').setAttribute('aria-hidden', 'false'); scrollTo(0, 0);
+      body.classList.add('grid'); $('#gridPage').setAttribute('aria-hidden', 'false'); scrollTo(0, 0); titleSync(); hdrSync(true);
       gsap.set([$('#filterGrp'), $('#zoom')], { autoAlpha: 0 });
       cards.forEach(c => c.fit());
       if (quick || RM) { cards.forEach(({ card }) => { card._in = true; card.style.borderColor = 'rgba(150,146,136,.9)'; }); gsap.set($$('.sl img', gGrid), { scale: 1 }); done(); return; }
@@ -702,7 +704,7 @@ function setGrid(on, { quick = false } = {}) {
   } else {
     const back = () => {
       hideCol();
-      body.classList.remove('grid'); $('#gridPage').setAttribute('aria-hidden', 'true'); scrollTo(0, 0);
+      body.classList.remove('grid'); $('#gridPage').setAttribute('aria-hidden', 'true'); scrollTo(0, 0); hdrSync(true);
       gsap.set([$('#filterGrp'), $('#zoom')], { autoAlpha: 1 });
       setBounds(); drag.enable();
       if (quick || RM) { live().forEach(e => e._shown = true); gsap.set(items.map(e => e._img), { scale: 1 }); }
