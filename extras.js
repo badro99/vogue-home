@@ -119,6 +119,9 @@ const ROLE = {
   'assiette-casse-noisette': 'plate', 'assiette-dessert-casse-noisette': 'dessert', 'flute-taillee': 'glass', 'couverts-noirs': 'cutlery', 'serviettes-casse-noisette': 'napkin',
   'saliere-poivriere-casse-noisette': 'centre', 'presentoir-casse-noisette': 'centre', 'plat-soldat-casse-noisette': 'centre',
   'tasse-sucre-dorge-roi': 'cup', 'tasse-sucre-dorge-cor': 'cup', 'tasse-sucre-dorge-tambour': 'cup', 'tasse-sucre-dorge-couronne-tambour': 'cup', 'tasse-sucre-dorge-couronne-trompette': 'cup',
+  // the Calligraphie table, as the showroom sets it: onyx kufic porcelain on the gold scalloped mat, polished gold cutlery, the Mosaïque glass, crackle bowls and the gold branch
+  'set-de-table-or-brode': 'mat', 'service-calligraphie': 'plate', 'assiette-dessert-calligraphie': 'dessert', 'couverts-or-poli': 'cutlery', 'verre-mosaique': 'glass',
+  'coupe-craquelee-grande': 'centre', 'coupe-craquelee-petite': 'centre', 'coupe-branche-doree': 'centre',
 };
 const MAX = { egg: 1, mat: 1, charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 1, butter: 1, glass: 2, cup: 1, cutlery: 2, spoon: 2, rest: 1, napkin: 1, fold: 1, ring: 1, runner: 1, centre: 9 };
 const LAYER = { mat: 0, runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, spoon: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, egg: 4, centre: 5, fold: 5 };
@@ -144,6 +147,8 @@ const TABLES = [
     picks: ['assiette-pagode', 'set-de-table-bambou', 'baguettes-bambou', 'coupelle-sauce', 'gobelet-cannele', 'mug-pagode', 'coupe-froissee-or', 'coupe-froissee-argent', 'serviteur-deux-etages', 'serviteur-table-dore'] },
   { id: 'casse-noisette', name: 'La table Casse-Noisette', seats: 4, surface: 'chene',
     picks: ['assiette-casse-noisette', 'assiette-dessert-casse-noisette', 'flute-taillee', 'couverts-noirs', 'serviettes-casse-noisette', 'saliere-poivriere-casse-noisette', 'presentoir-casse-noisette', 'plat-soldat-casse-noisette'] },
+  { id: 'calligraphie', name: 'La table Calligraphie', seats: 4, surface: 'marbre',
+    picks: ['set-de-table-or-brode', 'service-calligraphie', 'assiette-dessert-calligraphie', 'couverts-or-poli', 'verre-mosaique', 'coupe-branche-doree', 'coupe-craquelee-grande', 'coupe-craquelee-petite'] },
 ];
 window.VHtables = TABLES;
 const packOf = p => p.pack || 1;   // only a piece sold as a set says so
