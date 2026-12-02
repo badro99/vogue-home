@@ -50,13 +50,10 @@ body.focus #xp{pointer-events:none}
 .brand:hover{transform:scale(1.06)}
 /* a piece's page is open: the mark steps back, smaller and higher, so a long title runs clear beneath it */
 .brand{transform-origin:50% 0}
-body.grid .brand::before{opacity:1;transform:none}   /* the grid scrolls cards under the mark: it keeps its clearing of paper so it never sits on a picture */
-body.grid .brand::after{opacity:.9;transform:none}
 body.focus .brand{transform:scale(.68)}
 body.focus .brand:hover{transform:scale(.72)}
 /* a clearing of paper light around the mark, and a gold hairline: both rise as the pieces part around it (--near, set by app.js) */
-.brand::before{content:"";position:absolute;inset:-34px;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(244,240,232,.95) 52%,rgba(244,240,232,.55) 74%,rgba(244,240,232,0));opacity:calc(var(--near) * 1.4);transform:scale(calc(.82 + var(--near) * .22))}
-.brand::after{content:"";position:absolute;inset:-9px;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 0 1px var(--gold-hair);opacity:calc(var(--near) * 1.2);transform:scale(calc(.94 + var(--near) * .1))}
+.brand::before{content:"";position:absolute;inset:1px;border-radius:50%;pointer-events:none;background:var(--paper)}   /* the green circle is the shield: paper inside its line, so nothing ever shows through it; the field's pieces part around that same line */
 .brand .mark{position:relative;z-index:1;display:block;width:100%;height:100%;background:currentColor;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat}
 .bag{grid-column:3;justify-self:end;display:flex;align-items:center;gap:10px;height:35px;font-size:11px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--green)}
 .bag b{min-width:24px;height:24px;padding:0 6px;border:1px solid currentColor;border-radius:12px;display:grid;place-items:center;font-weight:500;font-size:11px;letter-spacing:0}
@@ -316,7 +313,6 @@ body.cart-open #toast{bottom:auto;top:22px}
   #sec{padding:84px 0 100px}
   #nav{padding:14px 15px 0;height:76px}
   .brand{width:56px;height:56px}
-  .brand::before{inset:-22px}
   .bag span{display:none}
   .viewBtn{left:15px;top:22px}
   .viewBtn{width:40px;height:40px;padding:0;justify-content:center}

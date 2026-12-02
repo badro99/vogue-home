@@ -309,7 +309,7 @@ const unswell = () => { items.forEach(e => e._s = 1); gsap.to(items, { scale: 1,
 // with a soft reach beyond it so the field bends before it touches; it eases back when the logo has passed. The push goes on
 // the picture (x / y), never on the cell, so Flip, the swell and the pop keep their own transforms. The logo's halo follows.
 const mark = $('.brand');
-const AV = { pad: 22, soft: 150, give: .3, ease: RM ? 1 : .16 };
+const AV = { pad: 8, soft: 150, give: .3, ease: RM ? 1 : .16 };
 let avOn = false, avKey = '', avMoving = false;
 gsap.ticker.add(() => {
   const run = !isGrid && !open && !body.classList.contains('ov-open');
