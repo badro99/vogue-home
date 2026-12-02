@@ -146,9 +146,11 @@ const TABLES = [
     picks: ['assiette-casse-noisette', 'assiette-dessert-casse-noisette', 'flute-taillee', 'couverts-noirs', 'serviettes-casse-noisette', 'saliere-poivriere-casse-noisette', 'presentoir-casse-noisette', 'plat-soldat-casse-noisette'] },
 ];
 window.VHtables = TABLES;
+const packOf = p => p.pack || 1;   // only a piece sold as a set says so
+const buyOf = picks => [...new Set(picks.filter(s => A.P[s]).map(s => A.P[s].set && A.P[A.P[s].set] ? A.P[s].set : s))];   // a piece sold only inside a set (p.set) lays on the table, but what is bought is its set, once
 window.VHtableLines = id => {   // what to put in the selection for a whole dressed table
   const t = TABLES.find(x => x.id === id);
-  return t ? t.picks.filter(s => A.P[s]).map(s => ({ slug: s, n: PER_SEAT(ROLE[s]) ? t.seats : 1 })) : [];
+  return t ? buyOf(t.picks).map(s => ({ slug: s, ...(packOf(A.P[s]) > 1 && PER_SEAT(ROLE[s]) ? { n: Math.ceil(t.seats / packOf(A.P[s])) } : { n: PER_SEAT(ROLE[s]) ? t.seats : 1 }) })) : [];
 };
 const SURFACES = [
   { id: 'chene', name: 'Chêne clair', img: 'img/s/oak-tile.webp', cm: 162 },
@@ -161,7 +163,6 @@ try { T = JSON.parse(localStorage.getItem('vhTable') || 'null'); } catch (e) { }
 if (T && Array.isArray(T.picks)) T.picks = T.picks.filter(s => ROLE[s]);   // a table saved with pieces no longer sold starts over
 if (!T || !Array.isArray(T.picks) || !T.picks.length) T = JSON.parse(JSON.stringify(START));
 const saveT = () => { try { localStorage.setItem('vhTable', JSON.stringify(T)); } catch (e) { } };
-const packOf = p => p.pack || 1;   // only a piece sold as a set says so
 function qtyOf(slug) {
   const p = A.P[slug], r = ROLE[slug] || 'surface';
   if (!PER_SEAT(r) || r === 'surface') return { n: 1, label: '' };
@@ -170,7 +171,7 @@ function qtyOf(slug) {
   return { n: T.seats, label: p.price == null ? 'sur demande' : `${T.seats} × ${A.money(p.price)}` };
 }
 function lines() {
-  const out = T.picks.filter(s => A.P[s]).map(s => ({ slug: s, ...qtyOf(s) }));
+  const out = buyOf(T.picks).map(s => ({ slug: s, ...qtyOf(s) }));
   const surf = SURFACES.find(x => x.id === T.surface);
   if (surf?.slug) out.push({ slug: surf.slug, n: 1, label: '' });
   return out.map(l => ({ ...l, sum: A.P[l.slug].price == null ? null : A.P[l.slug].price * l.n }));

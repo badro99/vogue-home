@@ -403,7 +403,7 @@ function buildCarousel(p) {   // one piece per page, or, for a piece in several 
 const waOrder = p => 'https://wa.me/212661507462?text=' + encodeURIComponent(p.price == null ? `Bonjour, je souhaite commander : ${p.name}. Quel est son prix ?` : `Bonjour, je souhaite commander : ${p.name} (${money(p.price)}).`);
 function together(p) {   // « Achetés ensemble »: a piece from a table the showroom dressed shows the whole table, every piece a link
   const t = p.table && window.VHtables?.find(x => x.id === p.table);
-  const ss = t ? t.picks.filter(s => P[s] && F[s]) : [];
+  const ss = t ? t.picks.filter(s => P[s] && F[s] && !(P[s].set && t.picks.includes(P[s].set))) : [];   // a piece sold only inside its set shows through the set
   if (ss.length < 2) return '';
   return `<div class="together"><p class="tg-lb">Achetés ensemble</p><p class="tg-sub">${t.name}, dressée au showroom pour ${t.seats} convives</p>
     <div class="tg-list">${ss.map(s => `<a class="tg-it${s === p.slug ? ' here' : ''}" href="#/p/${s}" data-s="${s}"${s === p.slug ? ' aria-current="true"' : ''}><span class="th"><img alt="" src="${F[s].src}"></span><span class="nm">${P[s].name}</span><span class="pr">${s === p.slug ? 'cette pièce' : money(P[s].price)}</span></a>`).join('')}</div>
