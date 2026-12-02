@@ -394,7 +394,7 @@ function buildCarousel(p) {   // one piece per page, or, for a piece in several 
   const cmOf = s => VIEW[s] ? F[s].cm : P[s].cm, tall = Math.max(...mates.map(cmOf));
   const lbOf = s => VIEW[s] ? VIEW[s].views.find(v => v.tag === s).label : P[s].alt || P[s].name;
   car.innerHTML = mates.map(s => `<div class="slide" data-s="${s}"><div class="sq"><img alt="${VIEW[s] ? VIEW[s].name + ', ' + lbOf(s) : P[s].name}" src="${F[s].src}" draggable="false"></div></div>`).join('');
-  $$('.slide img', car).forEach((im, i) => place(im, mates[i], .8 * cmOf(mates[i]) / tall));   // shown large; between sizes the scale stays true
+  $$('.slide img', car).forEach((im, i) => place(im, mates[i], .8 * (cmOf(mates[i]) / tall) ** .35));   // shown large; a smaller size still reads smaller, never tiny (a 6 cm candle beside a 14 cm one: 60 %, not 34 %)
   marq.innerHTML = mates.length > 1 ? mates.map((s, i) => `<button data-i="${i}" aria-label="${lbOf(s)}" title="${lbOf(s)}"><img src="${F[s].src}" alt=""></button>`).join('') : '';
   $$('button', marq).forEach(b => b.onclick = () => goSlide(+b.dataset.i));
   marq.hidden = mates.length < 2;
