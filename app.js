@@ -55,6 +55,16 @@ function place(img, slug, fixed = 0) {     // size a padded field image inside i
   const w = k * f.w / m * 100, h = k * f.h / m * 100;   // centred by left/top, never by a CSS translate (GSAP folds that into its transform and can lose the y half)
   img.style.width = w + '%'; img.style.height = h + '%'; img.style.left = (100 - w) / 2 + '%'; img.style.top = (100 - h) / 2 + '%';
 }
+/* a copy of a piece that flies between the field and a sheet, above both: the sheet's panel ends at 60 % of the screen and clips what
+   travels inside it, so the real image hides while its copy crosses that edge */
+const flyers = new Set();
+function flyer(img) {
+  const r = img.getBoundingClientRect(), f = new Image(); f.alt = ''; f.className = 'flyer'; f.decoding = 'sync'; f.src = img.currentSrc || img.src;
+  Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  document.body.appendChild(f); img.style.visibility = 'hidden'; f._of = img; flyers.add(f); return f;
+}
+function land(f, show = true) { if (!flyers.delete(f)) return; if (show) f._of.style.visibility = ''; f.remove(); }
+const landAll = () => [...flyers].forEach(f => land(f));
 const objRect = (img, slug) => { const r = img.getBoundingClientRect(), s = 1 + 2 * (F[slug]?.pad || 0); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, m: Math.max(r.width, r.height) / s }; };
 
 /* rolling labels: each letter doubled, rolls up on hover */
@@ -478,7 +488,7 @@ function openPanel({ title, slug = null, maison = false, push = true, col = null
   if (maison) renderMaison(); else { open.mates = buildCarousel(p); renderInfo(p); }
   if (maison) { ctas.innerHTML = ctaHTML(true); rollAll(ctas); }
   const chars = splitTitle(title);
-  body.classList.add('focus'); hdrSync(true); fitTitle(); document.fonts?.ready.then(() => { if (open) fitTitle(); });   // measure again once the face has loaded
+  landAll(); body.classList.add('focus'); hdrSync(true); fitTitle(); document.fonts?.ready.then(() => { if (open) fitTitle(); });   // measure again once the face has loaded
   focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; fClose.inert = false;
   gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); carIdx = 0;
   if (!maison) goSlide(Math.max(0, open.mates.indexOf(slug)), { anim: false });
@@ -496,9 +506,9 @@ function openPanel({ title, slug = null, maison = false, push = true, col = null
   if (!maison) {
     const src = open.src, first = $$('.slide img', car)[carIdx];   // the other colours wait at full size, out of the window
     if (src && !phone() && !RM) {                     // the clicked piece grows from its square into the first slide
-      const a = objRect(src._img, slug), b = objRect(first, slug);
+      const a = objRect(src._img, slug), b = objRect(first, slug), fl = flyer(first);
       gsap.set(src._img, { opacity: 0 });
-      tl.fromTo(first, { x: a.cx - b.cx, y: a.cy - b.cy, scale: a.m / b.m }, { x: 0, y: 0, scale: 1, duration: 1.05 * D, ease: 'power4.inOut' }, .1 * D);
+      tl.fromTo(fl, { x: a.cx - b.cx, y: a.cy - b.cy, scale: a.m / b.m }, { x: 0, y: 0, scale: 1, duration: 1.05 * D, ease: 'power4.inOut', onComplete: () => land(fl) }, .1 * D);
     } else tl.fromTo(first, { scale: 0 }, { scale: 1, duration: .6 * D, ease: 'back.out(1.7)' }, .5 * D);
     tl.fromTo(fKicker, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .6 * D, ease: 'power3.out' }, .85 * D);
     tl.to([ctx, marq], { opacity: 1, duration: .6 * D, ease: 'power2.out' }, 1.35 * D);
@@ -547,6 +557,7 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   if (!mode) { if (o.pushed) { ignorePop = true; history.back(); } else history.replaceState(null, '', baseHash()); }
   const src = o.src;
   const mv = o.fromCol ? gridPage : shift;
+  landAll();
   mv.classList.remove('aside');   // the divider leaves before the field moves, so no line travels across the pieces
   if (mode === 'swap' || RM) {
     mv.classList.remove('fe'); gsap.set(mv, { '--fe': '0px' });
@@ -561,6 +572,7 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   if (src && src._img !== home?._img) gsap.set(src._img, { opacity: 1, scale: 1 });          // the piece first opened goes back quietly if another one is showing
   const tl = gsap.timeline({ onComplete: () => {
     if (home) gsap.set(home._img, { opacity: 1, scale: 1 });
+    if (cur) cur.style.visibility = '';
     if (!open) { body.classList.remove('focus'); mv.classList.remove('aside', 'fe'); hdrSync(true); if (o.fromCol) gsap.set(mv, { clearProps: 'transform,opacity,visibility' }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
   tl.to(fClose, { scale: 0, opacity: 0, duration: .3, ease: 'power2.in' }, 0);
   tl.to($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .35, ease: 'power2.in', stagger: { each: .06, from: 'end' } }, 0);
@@ -574,8 +586,9 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   tl.to(mv, { xPercent: 0, ...(o.fromCol ? { autoAlpha: 1 } : {}), duration: 1.2, ease: 'expo.inOut' }, T);
   if (cur && home && !phone() && fIn.scrollTop < 40) {   // scrolled down to the details, the piece pops home instead                                                  // land where the square will be once the field is back
     const off = mv.getBoundingClientRect().left, a = objRect(home._img, o.slug), b = objRect(cur, o.slug);
-    gsap.set(home._img, { opacity: 0, scale: 1 });
-    tl.to(cur, { x: a.cx - off - b.cx, y: a.cy - b.cy, scale: a.m / b.m, duration: 1.2, ease: 'expo.inOut' }, T);
+    gsap.set(home._img, { opacity: 0, scale: 1 }); const fl = flyer(cur);
+    tl.to(fl, { x: a.cx - off - b.cx, y: a.cy - b.cy, scale: a.m / b.m, duration: 1.2, ease: 'expo.inOut' }, T);
+    tl.add(() => { gsap.set(home._img, { opacity: 1, scale: 1 }); land(fl, false); }, T + 1.2);   // the slide stays hidden until the sheet is gone
   } else if (cur) {
     tl.to(cur, { scale: 0, duration: .5, ease: 'power3.in' }, T);
     if (home) tl.fromTo(home._img, { scale: 0, opacity: 1 }, { scale: 1, duration: .6, ease: 'back.out(1.7)' }, T + .9);

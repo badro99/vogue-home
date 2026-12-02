@@ -148,6 +148,7 @@ body.focus #focus{pointer-events:auto;visibility:visible}
 .slide{position:relative;width:var(--slide);height:var(--slide)}
 .slide .sq{position:absolute;left:50%;top:0;height:100%;aspect-ratio:1;translate:-50% 0}
 .slide img{position:absolute;pointer-events:none}
+.flyer{position:fixed;z-index:31;margin:0;pointer-events:none}   /* a piece crossing between the field and a sheet, above both */
 #marq{position:absolute;left:16px;top:max(180px,calc(100vh - 402px));bottom:90px;display:flex;flex-direction:column;gap:12px;overflow:hidden;opacity:0}
 #marq button{flex:none;width:84px;height:84px;border-radius:4px;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;transition:border-color .3s}
 #marq button[aria-current="true"]{border-color:var(--ink)}
