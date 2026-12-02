@@ -353,7 +353,7 @@ document.addEventListener('click', e => {
 });
 
 /* ───────── focus: the collection opens at the left, the field steps aside 60 % ───────── */
-const focusEl = $('#focus'), fIn = $('#fIn'), car = $('#car'), marq = $('#marq'), ctx = $('#ctx'), ctas = $('#fCtas'), fClose = $('#fClose'), fTitle = $('#fTitle'), fInfo = $('#fInfo'), fKicker = $('#fKicker'), fBand = $('#fBand');
+const focusEl = $('#focus'), fIn = $('#fIn'), car = $('#car'), marq = $('#marq'), ctx = $('#ctx'), ctas = $('#fCtas'), fClose = $('#fClose'), fTitle = $('#fTitle'), fInfo = $('#fInfo'), fKicker = $('#fKicker'), fBand = $('#fBand'), fHead = $('#fHead');
 let carDrag = null, carIdx = 0, focusTl = null;
 const slideH = () => car.firstElementChild ? car.firstElementChild.offsetHeight : innerWidth * .4;
 function splitTitle(txt) {
@@ -361,23 +361,47 @@ function splitTitle(txt) {
   fTitle.setAttribute('aria-label', txt);
   return $$('.c', fTitle);
 }
-function setCtx(p) { ctx.innerHTML = `<span class="pr">${money(p.price)}</span><span class="su">${p.sub}</span>`; }
+/* the band: the price, then the colour shown and what the piece is, on one quiet line */
+function setCtx(p) { const v = famKind(p) === 'var' && p.alt; ctx.innerHTML = `<span class="pr">${money(p.price)}</span><span class="su">${v ? `<b>${p.alt}</b> · ` : ''}${p.sub}</span>`; }
 function fadeSlides() {   // only the piece in the window shows; the next one fades in as it slides up
   if (phone()) return;
   const h = slideH(), y = gsap.getProperty(car, 'y');
   [...car.children].forEach((sl, i) => { sl.style.opacity = clamp(1 - Math.abs(i * h + y) / (h * .55), 0, 1); });
 }
-function fitTitle() {   // the collection name always fits the panel on one line
-  fTitle.style.fontSize = ''; fTitle.style.lineHeight = '';
-  const room = focusEl.clientWidth - 30, w = fTitle.scrollWidth;
-  if (w > room) { const fs = parseFloat(getComputedStyle(fTitle).fontSize) * room / w; fTitle.style.fontSize = fs + 'px'; fTitle.style.lineHeight = (fs * .9) + 'px'; }
+/* the pinned head: the collection and the name stay at the top while the page scrolls under them. Its paper and the soft fade
+   beneath it only appear once the page has moved (at rest the panel looks exactly as it opens), and the name shrinks as it pins */
+function headSync() {
+  const top = open && !open.maison ? fIn.scrollTop : 0, ph = phone();
+  const p = clamp(top / (ph ? 140 : 240), 0, 1);
+  fHead.style.setProperty('--p', p.toFixed(3));
+  fTitle.style.setProperty('--k', (1 - (ph ? .34 : innerWidth <= 1300 ? .4 : .54) * p).toFixed(3));
+  focusEl.classList.toggle('scrolled', top > 4);
+}
+function fitTitle() {   // on a computer the name always fits the panel on one line; measured at full size, then the head takes its height
+  fTitle.style.removeProperty('--fs'); fTitle.style.removeProperty('--lh');
+  fHead.style.height = ''; fHead.style.setProperty('--p', 0); fTitle.style.setProperty('--k', 1);
+  if (!phone()) {
+    const room = focusEl.clientWidth - 30, w = fTitle.scrollWidth;
+    if (w > room) { const fs = parseFloat(getComputedStyle(fTitle).fontSize) * room / w; fTitle.style.setProperty('--fs', fs + 'px'); fTitle.style.setProperty('--lh', (fs * .9) + 'px'); }
+  }
+  fHead.style.height = fHead.offsetHeight + 'px';   // the head keeps its full height in the page: shrinking, it uncovers the piece instead of pulling the page up
+  headSync();
+}
+function fitMarq() {   // on a computer the column of colours stands on the price band and shows whole thumbnails only
+  const l = $('.mq-l', marq); if (!l) return;
+  if (phone()) { l.style.height = ''; return; }
+  const lb = $('.mq-lb', marq), lbH = lb && lb.offsetHeight ? lb.offsetHeight + 14 : 0, n = $$('button', l).length;
+  const fit = clamp(Math.floor((innerHeight - 100 - 250 - lbH + 12) / 96), 1, n);
+  l.style.height = fit * 96 - 12 + 'px';
 }
 function goSlide(i, { anim = true } = {}) {
   if (!open || open.maison) return;
   const mates = open.mates; carIdx = clamp(i, 0, mates.length - 1);
   const p = PV(mates[carIdx]); open.slug = p.slug; setCtx(p);
   if (open.shown && open.shown !== p.slug) { open.shown = p.slug; renderInfo(p); open.revealed = false; splitTitle(p.name); fitTitle(); }   // another colour: its own name, price and words
-  $$('button', marq).forEach((b, j) => b.setAttribute('aria-current', j === carIdx));
+  const bs = $$('button', marq), lb = $('.mq-lb b', marq);
+  bs.forEach((b, j) => b.setAttribute('aria-current', j === carIdx));
+  if (lb && bs[carIdx]) lb.textContent = bs[carIdx].getAttribute('aria-label');   // the colour shown, named above the thumbnails
   if (phone()) {   // on a phone the colours swap in place under the thumbnails, nothing slides
     [...car.children].forEach((sl, j) => { sl.hidden = j !== carIdx; sl.style.opacity = 1; }); gsap.set(car, { y: 0 });
     if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
@@ -385,8 +409,9 @@ function goSlide(i, { anim = true } = {}) {
   }
   const y = -carIdx * slideH();
   if (anim && !RM) gsap.to(car, { y, duration: .9, ease: 'power3.out', overwrite: true, onUpdate: () => { carDrag?.update(); fadeSlides(); } }); else { gsap.set(car, { y }); carDrag?.update(); fadeSlides(); }
-  const room = marq.clientHeight, step = 96;
-  if (room) gsap.to(marq.children, { y: -Math.max(0, (carIdx + 1) * step - room), duration: .6 * D, ease: 'power3.out' });
+  fitMarq();
+  const l = $('.mq-l', marq), room = l ? l.clientHeight : 0, step = 96;
+  if (room) gsap.to(bs, { y: -Math.max(0, Math.min(carIdx + 2, bs.length) * step - 12 - room), duration: .6 * D, ease: 'power3.out' });
   if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
 }
 function buildCarousel(p) {   // one piece per page, or, for a piece in several colours or sizes, all of them like Palmer
@@ -395,19 +420,19 @@ function buildCarousel(p) {   // one piece per page, or, for a piece in several 
   const lbOf = s => VIEW[s] ? VIEW[s].views.find(v => v.tag === s).label : P[s].alt || P[s].name;
   car.innerHTML = mates.map(s => `<div class="slide" data-s="${s}"><div class="sq"><img alt="${VIEW[s] ? VIEW[s].name + ', ' + lbOf(s) : P[s].name}" src="${F[s].src}" draggable="false"></div></div>`).join('');
   $$('.slide img', car).forEach((im, i) => place(im, mates[i], .8 * (cmOf(mates[i]) / tall) ** .35));   // shown large; a smaller size still reads smaller, never tiny (a 6 cm candle beside a 14 cm one: 60 %, not 34 %)
-  marq.innerHTML = mates.length > 1 ? mates.map((s, i) => `<button data-i="${i}" aria-label="${lbOf(s)}" title="${lbOf(s)}"><img src="${F[s].src}" alt=""></button>`).join('') : '';
+  const n = famKind(p) === 'var' ? FAM[p.fam].length : 0, cnt = n ? `${n} ${FAMS[p.fam].lb.replace(/^autres\s+/i, '')}` : '';   // « 6 couleurs », « 3 tailles »
+  marq.innerHTML = mates.length > 1 ? `<p class="mq-lb${cnt ? '' : ' solo'}"><b></b>${cnt ? `<span>${cnt}</span>` : ''}</p><div class="mq-l">${mates.map((s, i) => `<button data-i="${i}" aria-label="${lbOf(s)}" title="${lbOf(s)}"><img src="${F[s].src}" alt=""></button>`).join('')}</div>` : '';
   $$('button', marq).forEach(b => b.onclick = () => goSlide(+b.dataset.i));
   marq.hidden = mates.length < 2;
   return mates;
 }
-const waOrder = p => 'https://wa.me/212661507462?text=' + encodeURIComponent(p.price == null ? `Bonjour, je souhaite commander : ${p.name}. Quel est son prix ?` : `Bonjour, je souhaite commander : ${p.name} (${money(p.price)}).`);
 function together(p) {   // « Achetés ensemble »: a piece from a table the showroom dressed shows the whole table, every piece a link
   const t = p.table && window.VHtables?.find(x => x.id === p.table);
   const ss = t ? t.picks.filter(s => P[s] && F[s] && !(P[s].set && t.picks.includes(P[s].set))) : [];   // a piece sold only inside its set shows through the set
   if (ss.length < 2) return '';
-  return `<div class="together"><p class="tg-lb">Achetés ensemble</p><p class="tg-sub">${t.name}, dressée au showroom pour ${t.seats} convives</p>
+  return `<section class="together rv"><h3 class="lb">Achetés ensemble</h3><p class="tg-sub">${t.name}, dressée au showroom pour ${t.seats} convives</p>
     <div class="tg-list">${ss.map(s => `<a class="tg-it${s === p.slug ? ' here' : ''}" href="#/p/${s}" data-s="${s}"${s === p.slug ? ' aria-current="true"' : ''}><span class="th"><img alt="" src="${F[s].src}"></span><span class="nm">${P[s].name}</span><span class="pr">${s === p.slug ? 'cette pièce' : money(P[s].price)}</span></a>`).join('')}</div>
-    <div class="tg-bt"><button type="button" class="sb dark r tg-add"><span class="t" data-label="ajouter toute la table"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r to-table" href="#/table/${t.id}"><span class="t" data-label="voir la table dressée"></span><span class="ic" aria-hidden="true">→</span></a></div></div>`;
+    <div class="tg-bt"><button type="button" class="sb dark r tg-add"><span class="t" data-label="ajouter toute la table"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r to-table" href="#/table/${t.id}"><span class="t" data-label="voir la table dressée"></span><span class="ic" aria-hidden="true">→</span></a></div></section>`;
 }
 function switchVar(s) {   // another piece of the family: back to the top, the piece crossfades, title, price and words follow
   if (!open || open.maison || open.slug === s || !P[s]) return;
@@ -421,18 +446,33 @@ function switchVar(s) {   // another piece of the family: back to the top, the p
   fIn.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' });
   (function wait() { if (fIn.scrollTop < 2 || performance.now() - t0 > 900) swap(); else requestAnimationFrame(wait); })();
 }
-function renderInfo(p) {   // first screen: price, line, two ways to buy. Second screen, on scroll: the words and the details
-  const btns = wa => `<button class="sb dark r add" aria-label="Ajouter à la sélection"><span class="t" data-label="${innerWidth <= 480 ? 'ajouter' : 'ajouter à la sélection'}"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r" href="${waOrder(p)}" target="_blank" rel="noopener"><span class="t" data-label="${wa}"></span><span class="ic" aria-hidden="true">→</span></a>`;
+/* the same four promises on every piece: what it costs to bring it home, how it is paid, how it leaves the shop, where to see it */
+const SVC = [['Livraison', 'Tanger 20 MAD', 'partout au Maroc 35 MAD'], ['Paiement', 'À la livraison', 'rien à régler en ligne'],
+  ['Emballage', 'Cadeau, offert', 'avec une carte écrite à la main'], ['Showroom', 'À Tanger', 'avenue Youssef Ibn Tachfine']];
+function renderInfo(p) {   // the band: the price and two ways to buy. Under the piece: the service, the story, the set, the details, the family, the table
   setCtx(p);
-  ctas.innerHTML = btns(innerWidth <= 1300 ? 'WhatsApp' : 'commander sur WhatsApp');
-  const sibs = famKind(p) === 'with' ? FAM[p.fam].filter(s => s !== p.slug) : [], big = Math.max(p.cm, ...sibs.map(s => P[s].cm));
-  const alts = sibs.length ? `<div class="set alts"><p class="set-lb">${FAMS[p.fam].lb}</p>${sibs.map(s => { const m = P[s], i = F[s]?.tb ? F[s] : m.img;   // cutlery: the whole set, as on its card (the lone piece is only the table builder's tb)
-    return `<figure><button type="button" class="alt" data-s="${s}" aria-label="${m.name}"><img src="${i.src}" alt="" loading="lazy" style="aspect-ratio:${i.w}/${i.h};width:calc(min(64%, 440px) * ${m.cm / big * i.w / Math.max(i.w, i.h)})"></button><figcaption>${m.alt || m.name} · ${money(m.price)}</figcaption></figure>`; }).join('')}</div>` : '';
-  const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="#/baobab/${p.slug}">voir sur le mur Baobab</a>`]] : []), ['Livraison', 'Tanger 20 · Maroc 35 MAD'], ['Paiement', 'À la livraison'], ['Emballage', 'Cadeau, offert']].concat(p.ref ? [['Réf.', p.ref]] : []);
-  fInfo.innerHTML = `${p.more ? `<div class="set"><p class="set-lb">Dans le coffret</p>${p.whole ? `<figure class="whole"><img src="${p.whole.src}" alt="${p.whole.label}" loading="lazy" style="aspect-ratio:${p.whole.w}/${p.whole.h};width:min(100%, 560px)"><figcaption>${p.whole.label}</figcaption></figure>` : ''}${[{ ...p.img, label: p.name, cm: p.cm }, ...p.more].map(m => `<figure><img src="${m.src}" alt="${m.label}" loading="lazy" style="aspect-ratio:${m.w}/${m.h};width:calc(min(78%, 520px) * ${(m.cm || p.cm) / p.cm * m.w / Math.max(m.w, m.h)})"><figcaption>${m.label}</figcaption></figure>`).join('')}</div>` : ''}${p.box ? `<div class="set box"><p class="set-lb">Livré dans son coffret</p><figure><img src="${p.box.src}" alt="${p.box.label}" loading="lazy" style="aspect-ratio:${p.box.w}/${p.box.h};width:calc(min(78%, 520px) * ${p.box.w / Math.max(p.box.w, p.box.h)})"><figcaption>${p.box.label}</figcaption></figure></div>` : ''}<p class="lb">Détails</p><p class="ds">${p.desc.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ')}</p>${alts}
-    <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${together(p)}`;
-  $$('.tg-it .th img', fInfo).forEach(im => place(im, im.closest('.tg-it').dataset.s, .78));
-  $$('.tg-it', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); if (a.dataset.s !== p.slug) focusOn(a.dataset.s); });
+  const short = phone() || focusEl.clientWidth < 700;
+  ctas.innerHTML = `<button class="sb light r add" aria-label="Ajouter à la sélection"><span class="t" data-label="${short ? 'ajouter' : 'ajouter à la sélection'}"></span><span class="ic" aria-hidden="true">+</span></button>`
+    + `<button class="sb dark r buy-now" aria-label="Commander, paiement à la livraison"><span class="t" data-label="commander"></span><span class="ic" aria-hidden="true">→</span></button>`;
+  const blk = (cls, lb, html) => `<section class="${cls} rv"><h3 class="lb">${lb}</h3>${html}</section>`;
+  const words = t => t.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ');
+  const fig = (im, cls = 'whole') => `<figure class="${cls}"><img src="${im.src}" alt="" loading="lazy" style="aspect-ratio:${im.w}/${im.h}"><figcaption>${im.label}</figcaption></figure>`;
+  // a set: every piece in its own square, at its share of the biggest one (softened, so a teaspoon beside a plate still reads)
+  const pcs = p.more ? [{ ...p.img, label: p.name, cm: p.cm }, ...p.more] : [], big = Math.max(p.cm, ...pcs.map(m => m.cm || p.cm));
+  const pc = m => { const s = .8 * ((m.cm || p.cm) / big) ** .5, k = Math.max(m.w, m.h), w = s * m.w / k * 100, h = s * m.h / k * 100;
+    return `<figure class="pc"><span class="ph"><img src="${m.src}" alt="" loading="lazy" style="width:${w}%;height:${h}%;left:${(100 - w) / 2}%;top:${(100 - h) / 2}%"></span><figcaption>${m.label}</figcaption></figure>`; };
+  const sibs = famKind(p) === 'with' ? FAM[p.fam].filter(s => s !== p.slug) : [];
+  const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.ref ? [['Réf.', p.ref]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="#/baobab/${p.slug}">voir sur le mur Baobab</a>`]] : [])];
+  fInfo.innerHTML = `<div class="buy"><p class="pr">${money(p.price)}</p><p class="su">${p.sub}</p></div>`
+    + blk('svc', 'Le service', `<dl>${SVC.map(([k, a, b], i) => `<div><dt>${k}</dt><dd>${i === 3 ? `<a class="to-maison" href="#/maison">${a}<small>${b}</small></a>` : `${a}<small>${b}</small>`}</dd></div>`).join('')}</dl>`)
+    + blk('story', 'La pièce', `<p class="ds">${words(p.desc)}</p>`)
+    + (pcs.length ? blk('set', 'Dans le coffret', `${p.whole ? fig(p.whole) : ''}<div class="pcs">${pcs.map(pc).join('')}</div>`) : '')
+    + (p.box ? blk('boxed', 'Livré dans son coffret', fig(p.box)) : '')
+    + (rows.length ? blk('spec', 'Détails', `<dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`) : '')
+    + (sibs.length ? blk('fam', FAMS[p.fam].lb, `<div class="tg-list">${sibs.map(s => `<button type="button" class="tg-it alt" data-s="${s}"><span class="th"><img alt="" src="${(F[s] || P[s].img).src}" loading="lazy"></span><span class="nm">${P[s].name}</span><span class="pr">${money(P[s].price)}</span></button>`).join('')}</div>`) : '')
+    + together(p);
+  $$('.tg-it .th img', fInfo).forEach(im => { const s = im.closest('.tg-it').dataset.s; if (F[s]) place(im, s, .78); else im.classList.add('fit'); });
+  $$('.together .tg-it', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); if (a.dataset.s !== p.slug) focusOn(a.dataset.s); });
   $$('.tg-add', fInfo).forEach(b => b.onclick = () => {   // the whole table, as dressed: one of each centre piece, the rest for every seat
     const t = window.VHtables.find(x => x.id === p.table);
     window.VHtableLines(t.id).forEach(l => addToCart(l.slug, l.n));
@@ -441,33 +481,42 @@ function renderInfo(p) {   // first screen: price, line, two ways to buy. Second
   if ($('.together', fInfo)) rollAll($('.together', fInfo));
   $$('.to-wall', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('baobab', p.slug), 120); });
   $$('.to-table', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('table', p.table), 120); });
-  $$('.alt', fInfo).forEach(b => b.onclick = () => switchVar(b.dataset.s));
+  $$('.to-maison', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); openPanel({ title: 'La maison', maison: true }); });
+  $$('.fam .alt', fInfo).forEach(b => b.onclick = () => switchVar(b.dataset.s));
   rollAll(ctas);
-  $$('.add', focusEl).forEach(b => { b.onclick = () => { addToCart(p.slug, 1); flyToBag(); }; });
+  $$('.add', ctas).forEach(b => { b.onclick = () => { addToCart(open?.slug || p.slug, 1); flyToBag(); }; });
+  // « commander »: the cash-on-delivery form when the site has one, otherwise the piece goes into the selection and the selection opens
+  $$('.buy-now', ctas).forEach(b => { b.onclick = () => { const s = open?.slug || p.slug; if (typeof window.VHbuyNow === 'function') window.VHbuyNow(s); else { addToCart(s, 1); $('#bagBtn').click(); } }; });
   fKicker.textContent = C[p.col].name; fKicker.href = '#/c/' + p.col;
   fKicker.onclick = e => {   // closing steps back in history first; the filter waits for that step or Back would erase it
     e.preventDefault(); const pushed = open?.pushed; closeFocus();
     if (pushed) addEventListener('popstate', () => openCollection(p.col), { once: true }); else openCollection(p.col);
   };
   prepReveal();
+  if (open?.ready) requestAnimationFrame(checkReveal);   // another colour while the sheet is open: what is already in view comes back at once
 }
-function prepReveal() {   // everything on the second screen waits, hidden, until it scrolls into view
-  gsap.set($('.lb', fInfo), { opacity: 0, y: 24 });
+function prepReveal() {   // every block under the first screen waits, hidden, until it scrolls into view
+  if (!open?.ready) gsap.set($('.buy', fInfo), { opacity: 0 });   // on a phone the price fades in with the band, as the sheet opens
+  if (RM) return;
+  const rv = $$('.rv', fInfo);
+  gsap.set(rv, { opacity: 0, y: 26, '--s': 0 });
   gsap.set($$('.ds .c', fInfo), { yPercent: 110 });
-  gsap.set($$('dl div', fInfo), { '--s': 0 });
-  gsap.set($$('dt, dd', fInfo), { opacity: 0, y: 14 });
 }
-function checkReveal() {
-  if (!open || open.maison || open.revealed || !open.ready) return;
-  if (($(".set", fInfo) ? $(".lb", fInfo) : fInfo).getBoundingClientRect().top > innerHeight * .8) return;   // a set: the words wait until its pieces have scrolled by
-  open.revealed = true;
-  gsap.timeline()
-    .to($('.lb', fInfo), { opacity: 1, y: 0, duration: .6 * D, ease: 'power3.out' }, 0)
-    .to($$('.ds .c', fInfo), { yPercent: 0, duration: 1 * D, ease: 'power4.out', stagger: .018 * D }, .05 * D)
-    .to($$('dl div', fInfo), { '--s': 1, duration: 1.1 * D, ease: 'expo.out', stagger: .09 * D }, .35 * D)
-    .to($$('dt, dd', fInfo), { opacity: 1, y: 0, duration: .7 * D, ease: 'power3.out', stagger: .05 * D }, .45 * D);
+function checkReveal() {   // a block rises as it comes in: its hairline draws, the words of the story climb out of their lines
+  if (!open || open.maison || !open.ready) return;
+  const lim = innerHeight * .9;
+  for (const el of $$('.rv:not(.in)', fInfo)) {
+    const r = el.getBoundingClientRect();
+    if (!r.height || r.top > lim) continue;
+    el.classList.add('in');
+    if (RM) continue;
+    const tl = gsap.timeline();
+    tl.to(el, { opacity: 1, y: 0, duration: .8 * D, ease: 'power3.out' }, 0).to(el, { '--s': 1, duration: 1.1 * D, ease: 'expo.out' }, .1 * D);
+    const cs = $$('.ds .c', el); if (cs.length) tl.to(cs, { yPercent: 0, duration: 1 * D, ease: 'power4.out', stagger: .012 * D }, .05 * D);
+  }
 }
-fIn.addEventListener('scroll', checkReveal, { passive: true });
+let fRaf = 0;
+fIn.addEventListener('scroll', () => { if (fRaf) return; fRaf = requestAnimationFrame(() => { fRaf = 0; headSync(); checkReveal(); }); }, { passive: true });
 function ctaHTML(maison) {
   return maison
     ? `<a class="sb dark cta" href="https://wa.me/212661507462" target="_blank" rel="noopener"><span class="t" data-label="nous écrire"></span><span class="ic" aria-hidden="true">→</span></a>`
@@ -492,7 +541,7 @@ function openPanel({ title, slug = null, maison = false, push = true, col = null
   focusEl.setAttribute('aria-hidden', 'false'); focusEl.inert = false; fClose.inert = false;
   gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); carIdx = 0;
   if (!maison) goSlide(Math.max(0, open.mates.indexOf(slug)), { anim: false });
-  gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 }); fIn.scrollTop = 0;
+  gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 }); fIn.scrollTop = 0; headSync();
   const tl = focusTl = gsap.timeline();
   tl.to(UI, { y: 50, opacity: 0, duration: .5 * D, ease: 'cubic.in', pointerEvents: 'none' }, .1 * D);
   // nothing hard-edged crosses the pieces while they slide: the divider and the price band's paper arrive once the field has landed
@@ -511,7 +560,7 @@ function openPanel({ title, slug = null, maison = false, push = true, col = null
       tl.fromTo(fl, { x: a.cx - b.cx, y: a.cy - b.cy, scale: a.m / b.m }, { x: 0, y: 0, scale: 1, duration: 1.05 * D, ease: 'power4.inOut', onComplete: () => land(fl) }, .1 * D);
     } else tl.fromTo(first, { scale: 0 }, { scale: 1, duration: .6 * D, ease: 'back.out(1.7)' }, .5 * D);
     tl.fromTo(fKicker, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .6 * D, ease: 'power3.out' }, .85 * D);
-    tl.to([ctx, marq], { opacity: 1, duration: .6 * D, ease: 'power2.out' }, 1.35 * D);
+    tl.to([ctx, marq, $('.buy', fInfo)], { opacity: 1, duration: .6 * D, ease: 'power2.out' }, 1.35 * D);   // on a phone the price sits under the piece
     if (open.mates.length > 1) makeCarDrag();
     tl.add(() => dispatchEvent(new CustomEvent('vh:open', { detail: { slug } })), 1.05 * D);   // the piece lands: extras may sound it
   } else tl.fromTo('#maison', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .8 * D, ease: 'power3.out' }, .9 * D);
@@ -541,15 +590,6 @@ function makeCarDrag() {
     onDrag: fadeSlides, onThrowUpdate: fadeSlides,
     onDragStart() { car.classList.add('dragging'); }, onDragEnd() { car.classList.remove('dragging'); } })[0];
 }
-let wheelLock = 0, wheelAcc = 0;
-focusEl.addEventListener('wheel', e => {
-  if (!open || open.maison || open.mates.length < 2 || phone() || fIn.scrollTop > 2) return;
-  if ((e.deltaY > 0 && carIdx === open.mates.length - 1) || (e.deltaY < 0 && carIdx === 0)) return;
-  e.preventDefault();
-  wheelAcc += e.deltaY; const now = performance.now();
-  if (now < wheelLock || Math.abs(wheelAcc) < 30) return;
-  goSlide(carIdx + (wheelAcc > 0 ? 1 : -1)); wheelAcc = 0; wheelLock = now + 650;
-}, { passive: false });
 function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did it), 'swap' (another panel replaces it)
   if (!open) return;
   const o = open; open = null; focusTl?.kill(); carDrag?.kill(); carDrag = null;

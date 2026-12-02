@@ -84,9 +84,12 @@
 <!-- focus: one piece opens at the left: the piece, its price and two buttons; scrolling brings the details -->
 <section id="focus" aria-hidden="true" aria-labelledby="fTitle" tabindex="-1">
   <div id="fIn">
-    <a id="fKicker" href="#/"></a>
-    <h2 id="fTitle"></h2>
-    <div id="car"></div>
+    <!-- the collection and the name stay pinned at the top: the piece and its details scroll up under them -->
+    <header id="fHead"><div class="fh-in">
+      <a id="fKicker" href="#/"></a>
+      <h2 id="fTitle"></h2>
+    </div></header>
+    <div id="stage"><div id="car"></div></div>
     <div id="marq" role="group" aria-label="Les couleurs et tailles"></div>
     <div id="fInfo"></div>
     <div id="maison" hidden></div>
