@@ -588,9 +588,11 @@ function focusOn(slug, { push = true, col = null } = {}) {
   col = col || (open && open.fromCol) || null;                 // a piece reached from a collection's page keeps that page behind it
   if (col && isGrid && colId) { if (open && !open.maison && open.mates.includes(slug)) { goSlide(open.mates.indexOf(slug)); return; } openPanel({ title: p.name, slug, push, col }); return; }
   if (isGrid) setGrid(false, { quick: true });
-  if (bySlug[slug].classList.contains('out')) setFilter(null, { quick: true });
+  const it = bySlug[slug] || bySlug[VARLEAD[slug]];   // a colour or size merged into its lead's card, or a Baobab piece (its own page), has no square of its own
+  if (it?.classList.contains('out')) setFilter(null, { quick: true });
   if (open && !open.maison && open.mates.includes(slug)) { goSlide(open.mates.indexOf(slug)); return; }
-  const it = bySlug[slug], r = it.getBoundingClientRect();         // an off-screen piece is brought into the field first
+  if (!it) { openPanel({ title: p.name, slug, push }); return; }   // nothing to fly from: the piece grows in place
+  const r = it.getBoundingClientRect();         // an off-screen piece is brought into the field first
   if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) { sec.classList.remove('ease'); bringIntoView(it); sec.classList.add('ease'); }
   if (!it._shown) { it._shown = true; gsap.set(it._img, { scale: 1 }); }
   openPanel({ title: p.name, slug, push });
@@ -679,7 +681,11 @@ gGrid.innerHTML = COLS.map(c => { const ps = leadOrder(c);
     <div class="g-info"><b>${c.name}</b><span>${ps.length} pièces</span></div></div>`; }).join('');
 { const last = COLS[COLS.length - 1];   // a lone last card gets the rest of its row as a note
   if (COLS.length % 3 === 1 && last.note) gGrid.insertAdjacentHTML('beforeend', `<aside class="g-note"><p class="k">${last.universe}</p><h2>${last.name}</h2><p>${last.note}</p><a class="lk" href="#/c/${last.id}">voir les ${SHOWN.filter(p => p.col === last.id).length} pièces <span aria-hidden="true">→</span></a></aside>`); }
-gGrid.insertAdjacentHTML('beforeend', `<a class="g-baobab" href="#/baobab"><img src="img/baobab/wall.webp" alt="" loading="lazy" draggable="false"><span class="gb-tx"><span class="k">Distributeur exclusif · Nord du Maroc</span><b>Baobab Collection</b><span class="gb-l">Bougies et diffuseurs, sur le mur du showroom</span><span class="lk">voir le mur Baobab <span aria-hidden="true">→</span></span></span></a>`);
+{   // the grid ends on Baobab: a lit shelf of its candles, then the brand, and the way to its page
+  const SHELF = [['baobab-r1-3', 104], ['baobab-l1-4', 62], ['baobab-m2-6', 92], ['baobab-m3-4', 60], ['baobab-r2-7', 90], ['baobab-m2-1', 100]]
+    .filter(([s]) => P[s] && !P[s].hide);
+  gGrid.insertAdjacentHTML('beforeend', `<a class="g-baobab" href="#/baobab"><span class="gb-st" aria-hidden="true">${SHELF.map(([s, h], i) => `<img src="${P[s].img.src}" alt="" loading="lazy" draggable="false" style="--h:${h};--i:${i}">`).join('')}</span><span class="gb-tx"><span class="k">Distributeur exclusif · Nord du Maroc</span><b>Baobab</b><span class="gb-c">Collection</span><span class="gb-l">Bougies et diffuseurs de la maison bruxelloise, présentés comme sur le mur du showroom.</span><span class="lk">découvrir la collection <span aria-hidden="true">→</span></span></span></a>`);
+}
 $('.g-baobab', gGrid).onclick = e => { e.preventDefault(); window.VHopen?.('baobab'); };
 { const n = COLS.length, W = ['', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix', 'Onze', 'Douze', 'Treize', 'Quatorze', 'Quinze', 'Seize', 'Dix-sept', 'Dix-huit', 'Dix-neuf', 'Vingt'];
   const nc = $('.g-nc'); if (nc) nc.textContent = W[n] || String(n); }   // the count in the boutique's opening line follows the data

@@ -489,3 +489,31 @@ body.cart-open #toast{bottom:auto;top:22px}
 img.miss{visibility:hidden}
 .lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .lite{--glass:rgba(244,240,232,.96)}   /* weak devices: no live blur behind the glass, the same paper nearly opaque */
+
+/* Baobab tile, redone: dark like its page, a lit shelf of real candles */
+.g-baobab{background:radial-gradient(90% 120% at 30% 40%,#2a2219 0,#15110d 70%);color:#F4F0E8;grid-template-columns:1.2fr 1fr;min-height:340px}
+.gb-st{position:relative;height:340px;display:flex;align-items:flex-end;justify-content:center;gap:3%;padding:0 6% 92px}
+.gb-st::before{content:"";position:absolute;left:5%;right:5%;bottom:84px;height:8px;border-radius:1px;background:linear-gradient(#efe7d8,#c9bca5);box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.gb-st::after{content:"";position:absolute;left:8%;right:8%;bottom:20px;height:64px;background:radial-gradient(50% 100% at 50% 0,rgba(255,240,214,.28),rgba(255,240,214,0) 75%);pointer-events:none}
+.gb-st img{position:relative;z-index:1;height:calc(var(--h) * 1%);max-height:calc(var(--h) * 1.8px);width:auto;aspect-ratio:auto;max-width:15%;object-fit:contain;object-position:bottom;flex:none;
+  filter:drop-shadow(0 10px 10px rgba(0,0,0,.45));transition:transform .7s cubic-bezier(.22,1,.36,1);transition-delay:calc(var(--i) * 40ms)}
+.g-baobab:hover .gb-st img{transform:translateY(-8px)}
+.g-baobab .gb-tx{gap:0;padding:48px 9% 48px 6%}
+.g-baobab .gb-tx .k{margin-bottom:26px;color:rgba(244,240,232,.55);letter-spacing:.26em}
+.g-baobab .gb-tx b{font:500 64px/1 Futura,"Avenir Next",var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#E9DCC3}
+.gb-c{margin-top:12px;font:500 12px/1 Futura,"Avenir Next",var(--sans);letter-spacing:.82em;text-transform:uppercase;color:rgba(233,220,195,.7)}
+.g-baobab .gb-l{margin-top:28px;max-width:34ch;font-size:14.5px;line-height:1.5;color:rgba(244,240,232,.72)}
+.g-baobab .lk{margin-top:26px}
+@media (max-width:760px){
+  .g-baobab{grid-template-columns:1fr;min-height:0}
+  .gb-st{height:180px;padding:0 4% 58px;gap:2.5%}
+  .gb-st::before{bottom:52px;height:6px}
+  .gb-st::after{bottom:8px;height:44px}
+  .gb-st img{max-height:calc(var(--h) * .8px);max-width:18%}
+  .g-baobab .gb-tx{padding:6px 22px 30px}
+  .g-baobab .gb-tx .k{margin-bottom:16px;font-size:9.5px;letter-spacing:.16em}
+  .g-baobab .gb-tx b{font-size:40px;letter-spacing:.16em}
+  .gb-c{margin-top:8px;letter-spacing:.7em}
+  .g-baobab .gb-l{margin-top:18px}
+  .g-baobab .lk{margin-top:18px}
+}

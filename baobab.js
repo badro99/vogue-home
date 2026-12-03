@@ -20,12 +20,13 @@ const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
   const ps = Object.values(A.P).filter(p => p.wall);
   const byWall = {}; ps.forEach(p => (byWall[p.wall] = byWall[p.wall] || []).push(p));
   el.insertAdjacentHTML('beforeend', `<div class="bb">
-    <header class="bb-h"><p class="k">Baobab Collection · distributeur exclusif dans le Nord du Maroc</p><h2 class="q">Le mur Baobab</h2>
-      <p class="bb-l">Trois arches, douze étagères. Choisissez la vôtre.</p></header>
+    <header class="bb-h"><p class="k">Distributeur exclusif · Nord du Maroc</p>
+      <h2 class="q">Baobab</h2><p class="bb-sub">Collection</p>
+      <p class="bb-l">Les bougies et diffuseurs de la maison bruxelloise, tels qu’ils se tiennent sur le mur du showroom. Touchez une bougie pour l’ouvrir.</p></header>
     <div class="bb-scroll"><div class="bb-wall"></div></div>
     <div class="bb-pager" aria-hidden="true"><i></i><i></i><i></i></div>
     <p class="bb-cap" aria-live="polite"><b></b><span></span></p>
-    <p class="bb-foot">Bougies et diffuseurs Baobab Collection, à voir au showroom, avenue Youssef Ibn Tachfine, Tanger.</p>
+    <ul class="bb-facts"><li><b>Exclusivité</b><span>seul distributeur du Nord du Maroc</span></li><li><b>${ps.filter(p => !A.VARLEAD?.[p.slug] || A.VARLEAD[p.slug] === p.slug).length} modèles</b><span>bougies, diffuseurs et coffrets</span></li><li><b>Au showroom</b><span>avenue Youssef Ibn Tachfine, Tanger</span></li></ul>
     <section class="bb-all" aria-label="Toute la collection Baobab">
       <header class="bb-ah"><h3>Toute la collection</h3><p class="bb-n"></p></header>
       <div class="bb-kinds" role="group" aria-label="Type"></div>
@@ -43,7 +44,7 @@ const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
     bar.innerHTML = `<button class="pill light" data-k="" aria-pressed="true">tout</button>` + kinds.map(k => `<button class="pill light" data-k="${k}" aria-pressed="false">${k} <b>${all.filter(p => KIND(p) === k).length}</b></button>`).join('');
     const count = () => { n.textContent = $$('.pt', grid).filter(a => !a.hidden).length + ' pièces'; };
     $$('[data-k]', bar).forEach(b => b.onclick = () => { const k = b.dataset.k; $$('[data-k]', bar).forEach(x => x.setAttribute('aria-pressed', x === b)); $$('.pt', grid).forEach(a => a.hidden = !!k && a.dataset.k !== k); count(); });
-    $$('.pt', grid).forEach(a => a.onclick = e => { e.preventDefault(); close(() => A.focusOn(a.dataset.slug)); });
+    $$('.pt', grid).forEach(a => a.onclick = e => { e.preventDefault(); close(() => A.focusOn(a.dataset.s)); });
     count();
   }
   const wall = $('.bb-wall', el), scroller = $('.bb-scroll', el), cap = $('.bb-cap', el);
@@ -115,7 +116,7 @@ const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
     gsap.set($$('.bb-grp', wall), { opacity: RM ? 1 : .85, y: RM ? 0 : 12 }); gsap.set(shelves, { filter: RM ? 'none' : 'brightness(.62)' });
     if (!RM) {
       gsap.from(splitWords($('.q', el)), { yPercent: 110, duration: .8, ease: 'power4.out', stagger: .04, delay: .3 });
-      gsap.from($$('.bb-l, .bb-foot', el), { opacity: 0, y: 14, duration: .7, stagger: .1, delay: .5 });
+      gsap.from($$('.bb-l, .bb-facts li', el), { opacity: 0, y: 14, duration: .7, stagger: .1, delay: .5 });
     }
     // a candle's slug, or a shelf id from an older link (its first candle)
     const oldShelf = shelf && shelves.find(s => s.dataset.id === shelf);
