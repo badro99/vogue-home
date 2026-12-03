@@ -387,7 +387,6 @@ function headSync() {
   const top = open && !open.maison ? fIn.scrollTop : 0, ph = phone();
   const p = clamp(top / (ph ? 140 : 240), 0, 1);
   fHead.style.setProperty('--p', p.toFixed(3));
-  fTitle.style.setProperty('--k', (1 - (ph ? .34 : innerWidth <= 1300 ? .4 : .54) * p).toFixed(3));
   focusEl.classList.toggle('scrolled', top > 4);
 }
 function fitTitle() {   // on a computer the name always fits the panel on one line; measured at full size, then the head takes its height
@@ -537,6 +536,8 @@ function ctaHTML(maison) {
     ? `<a class="sb dark cta" href="https://wa.me/212661507462" target="_blank" rel="noopener"><span class="t" data-label="nous écrire"></span><span class="ic" aria-hidden="true">→</span></a>`
     : '';
 }
+const brandEl = $('#nav .brand');
+const brandAway = col => col && phone() ? { autoAlpha: 0, duration: .6 * D, ease: 'power2.out' } : { x: () => innerWidth * (phone() ? 1 : .6), duration: 1.5 * D, ease: expoShift };
 function openPanel({ title, slug = null, maison = false, push = true, col = null }) {
   const wasPushed = open?.pushed;
   if (open) closeFocus('swap');
@@ -566,6 +567,7 @@ function openPanel({ title, slug = null, maison = false, push = true, col = null
   tl.add(() => { mv.classList.remove('fe'); if (open) mv.classList.add('aside'); }, 1.5 * D);
   if (col && phone()) tl.to(mv, { autoAlpha: 0, duration: .6 * D, ease: 'power2.out' }, 0);   // a phone's sheet covers the screen: the page fades instead of sliding, which would widen a phone's layout viewport
   else tl.to(mv, { xPercent: phone() ? 100 : 60, duration: 1.5 * D, ease: expoShift }, 0);
+  tl.to(brandEl, brandAway(col), 0);   // the logo is part of the page: it goes with it, the sheet never carries it
   tl.from(chars, { yPercent: 110, duration: .9 * D, ease: 'power4.out', stagger: .025 * D }, .95 * D);
   if (!maison) {
     const src = open.src, first = $$('.slide img', car)[carIdx];   // the other colours wait at full size, out of the window
@@ -620,6 +622,7 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
     mv.classList.remove('fe'); gsap.set(mv, { '--fe': '0px' });
     gsap.set(mv, { xPercent: 0, ...(o.fromCol ? { autoAlpha: 1 } : {}) }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(fClose, { scale: 0, opacity: 0 });
     if (src) gsap.set(src._img, { opacity: 1, scale: 1 });
+    gsap.set(brandEl, mode === 'swap' ? { x: 0, autoAlpha: 1 } : { clearProps: 'transform,opacity,visibility' });
     if (mode !== 'swap') { gsap.set(UI, { y: 0, opacity: 1, pointerEvents: 'auto' }); body.classList.remove('focus'); mv.classList.remove('aside'); hdrSync(true); if (!booting && !isGrid) drag.enable(); }
     return;
   }
@@ -630,7 +633,7 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   const tl = gsap.timeline({ onComplete: () => {
     if (home) gsap.set(home._img, { opacity: 1, scale: 1 });
     if (cur) cur.style.visibility = '';
-    if (!open) { body.classList.remove('focus'); mv.classList.remove('aside', 'fe'); hdrSync(true); if (o.fromCol) gsap.set(mv, { clearProps: 'transform,opacity,visibility' }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
+    if (!open) { gsap.set(brandEl, { clearProps: 'transform,opacity,visibility' }); body.classList.remove('focus'); mv.classList.remove('aside', 'fe'); hdrSync(true); if (o.fromCol) gsap.set(mv, { clearProps: 'transform,opacity,visibility' }); gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); if (!booting && !isGrid) drag.enable(); } } });
   tl.to(fClose, { scale: 0, opacity: 0, duration: .3, ease: 'power2.in' }, 0);
   tl.to($$('.sb', ctas), { yPercent: 110, opacity: 0, duration: .35, ease: 'power2.in', stagger: { each: .06, from: 'end' } }, 0);
   tl.to([marq, ctx, '#maison', fBand], { opacity: 0, duration: .3 }, 0);   // the band's paper folds with the panel, before the field slides back under it
@@ -641,6 +644,7 @@ function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did 
   mv.classList.add('fe'); tl.to(mv, { '--fe': fe(), duration: .3, ease: 'power2.out' }, 0);   // feathered while it travels home, hard again once it is
   tl.to(mv, { '--fe': '0px', duration: .3, ease: 'power2.in' }, T + .9);
   tl.to(mv, { xPercent: 0, ...(o.fromCol ? { autoAlpha: 1 } : {}), duration: 1.2, ease: 'expo.inOut' }, T);
+  tl.to(brandEl, { x: 0, autoAlpha: 1, duration: 1.2, ease: 'expo.inOut' }, T);
   if (cur && home && !phone() && fIn.scrollTop < 40) {   // scrolled down to the details, the piece pops home instead                                                  // land where the square will be once the field is back
     const off = mv.getBoundingClientRect().left, a = objRect(home._img, o.slug), b = objRect(cur, o.slug);
     gsap.set(home._img, { opacity: 0, scale: 1 }); const fl = flyer(cur);
@@ -978,7 +982,7 @@ addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => {
   if (phone() !== lastPhone) { lastPhone = phone(); columns(); }
   setBounds(); moveTo(drag.x, drag.y); cards.forEach(c => c.fit());
   if (open && !open.maison) { makeCarDrag(); goSlide(carIdx, { anim: false }); }
-  if (open) { if (open.fromCol) gsap.set(gridPage, phone() ? { xPercent: 0, autoAlpha: 0 } : { xPercent: 60, autoAlpha: 1 }); else gsap.set(shift, { xPercent: phone() ? 100 : 60 }); fitTitle(); }
+  if (open) { if (open.fromCol) gsap.set(gridPage, phone() ? { xPercent: 0, autoAlpha: 0 } : { xPercent: 60, autoAlpha: 1 }); else gsap.set(shift, { xPercent: phone() ? 100 : 60 }); gsap.set(brandEl, { ...brandAway(open.fromCol), duration: 0 }); fitTitle(); }
 }, 150); });
 
 /* ───────── a small handle for extras.js (the showroom clock, sound, the table, the gift finder) ───────── */

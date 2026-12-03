@@ -50,8 +50,7 @@ body.focus #xp{pointer-events:none}
 .brand:hover{transform:scale(1.06)}
 /* a piece's page is open: the mark steps back, smaller and higher, so a long title runs clear beneath it */
 .brand{transform-origin:50% 0}
-body.focus .brand{transform:scale(.68)}
-body.focus .brand:hover{transform:scale(.72)}
+body.focus .brand{transition:none}   /* a piece's page is open: the logo stays with the page, which GSAP moves aside */
 /* a clearing of paper light around the mark, and a gold hairline: both rise as the pieces part around it (--near, set by app.js) */
 .brand::before{content:"";position:absolute;inset:1px;border-radius:50%;pointer-events:none;background:var(--paper)}   /* the green circle is the shield: paper inside its line, so nothing ever shows through it; the field's pieces part around that same line */
 .brand .mark{position:relative;z-index:1;display:block;width:100%;height:100%;background:currentColor;-webkit-mask:url(img/mark.png) center/contain no-repeat;mask:url(img/mark.png) center/contain no-repeat}
@@ -516,4 +515,16 @@ img.miss{visibility:hidden}
   .gb-c{margin-top:8px;letter-spacing:.7em}
   .g-baobab .gb-l{margin-top:18px}
   .g-baobab .lk{margin-top:18px}
+}
+
+/* the head, Palmer-like: the name keeps its size and place, the piece stands over it, no fades anywhere */
+#fHead{--pt:var(--pt0)}
+#fHead .fh-in::after{display:none}
+#stage{z-index:4}
+#fBand.prod::before{display:none}
+#focus{--bt:0px;--slide:min(42vw,calc(100vh - 140px))}
+@media (min-width:761px) and (max-width:1300px){ #focus{--bt:0px;--slide:min(40vw,calc(100vh - 150px))} }
+@media (max-width:760px){
+  #stage{position:relative;z-index:4}
+  #car{margin-top:-30px}
 }
