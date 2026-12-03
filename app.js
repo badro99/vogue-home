@@ -1,13 +1,14 @@
 /* Vogue Home v5 · « L’art de recevoir »
    The interaction model, geometry and timing follow the measurements in docs/research/palmer/components
    (palmer-dinnerware.com, studied 30 Nov 2026). Pieces, names, copy, fonts and colours are Vogue Home's own.
-   Routes: #/  ·  #/boutique (grid)  ·  #/c/<collection> (its page, a grid of its pieces)  ·  #/f/<collection> (the free field, filtered)  ·  #/p/<piece>  ·  #/maison */
+   Routes (real addresses under the site's root, url.js): /  ·  boutique/ (grid)  ·  c/<collection>/ (its page, a grid of its pieces)  ·  f/<collection>/ (the free field, filtered)  ·  p/<piece>/  ·  maison/ */
 (async () => {
 'use strict';
 gsap.registerPlugin(Flip, Draggable, InertiaPlugin);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const U = window.VHurl;   // the addresses: U.href('p', slug), U.parts(), U.is(href)
 const money = n => n == null ? 'Prix sur demande' : n.toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0MAD';
 const P = Object.fromEntries(VH.products.map(p => [p.slug, p]));
 const VIEW = Object.fromEntries(VH.products.flatMap(p => (p.views || []).map(v => [v.tag, p])));   // p.views: the same piece seen another way (the egg, open). A slide of its own on the PC, never « Dans le coffret »
@@ -127,7 +128,7 @@ function fieldSrc(slug) {
 }
 const items = ORDER.map(slug => {
   const p = P[slug], a = document.createElement('a');
-  a.className = 'it'; a.href = '#/p/' + slug; a.dataset.slug = slug; a.setAttribute('role', 'listitem');
+  a.className = 'it'; a.href = U.href('p', slug); a.dataset.slug = slug; a.setAttribute('role', 'listitem');
   a.setAttribute('aria-label', `${p.name}, ${money(p.price)}`); a.draggable = false;
   const im = new Image(); im.alt = ''; im.decoding = 'async'; im.draggable = false; place(im, slug); a.appendChild(im);
   a._p = p; a._img = im; a._shown = false; a._src = fieldSrc(slug); im._full = F[slug].src;   // the picture loads when the piece comes near the view (feed)
@@ -461,7 +462,7 @@ function goSlide(i, { anim = true } = {}) {
   if (lb && bs[carIdx]) lb.textContent = bs[carIdx].getAttribute('aria-label');   // the colour shown, named above the thumbnails
   if (phone()) {   // on a phone the colours swap in place under the thumbnails, nothing slides
     [...car.children].forEach((sl, j) => { sl.hidden = j !== carIdx; sl.style.opacity = 1; }); gsap.set(car, { y: 0 });
-    if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
+    if (!U.is(U.href('p', p.slug))) history.replaceState(history.state, '', U.href('p', p.slug));
     return;
   }
   const y = -carIdx * slideH();
@@ -469,7 +470,7 @@ function goSlide(i, { anim = true } = {}) {
   fitMarq();
   const l = $('.mq-l', marq), room = l ? l.clientHeight : 0, step = 96;
   if (room) gsap.to(bs, { y: -Math.max(0, Math.min(carIdx + 2, bs.length) * step - 12 - room), duration: .6 * D, ease: 'power3.out' });
-  if (location.hash !== '#/p/' + p.slug) history.replaceState(history.state, '', '#/p/' + p.slug);
+  if (!U.is(U.href('p', p.slug))) history.replaceState(history.state, '', U.href('p', p.slug));
 }
 function buildCarousel(p) {   // one piece per page, or, for a piece in several colours or sizes, all of them like Palmer
   const mates = (famKind(p) === 'var' ? FAM[p.fam] : [p.slug]).flatMap(s => [s, ...(P[s].views || []).map(v => v.tag).filter(t => F[t])]);
@@ -488,8 +489,8 @@ function together(p) {   // « Achetés ensemble »: a piece from a table the sh
   const ss = t ? t.picks.filter(s => P[s] && F[s] && !(P[s].set && t.picks.includes(P[s].set))) : [];   // a piece sold only inside its set shows through the set
   if (ss.length < 2) return '';
   return `<section class="together rv"><h3 class="lb">Achetés ensemble</h3><p class="tg-sub">${t.name}, dressée au showroom pour ${t.seats} convives</p>
-    <div class="tg-list">${ss.map(s => `<a class="tg-it${s === p.slug ? ' here' : ''}" href="#/p/${s}" data-s="${s}"${s === p.slug ? ' aria-current="true"' : ''}><span class="th"><img alt="" src="${F[s].src}"></span><span class="nm">${P[s].name}</span><span class="pr">${s === p.slug ? 'cette pièce' : money(P[s].price)}</span></a>`).join('')}</div>
-    <div class="tg-bt"><button type="button" class="sb dark r tg-add"><span class="t" data-label="ajouter toute la table"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r to-table" href="#/table/${t.id}"><span class="t" data-label="voir la table dressée"></span><span class="ic" aria-hidden="true">→</span></a></div></section>`;
+    <div class="tg-list">${ss.map(s => `<a class="tg-it${s === p.slug ? ' here' : ''}" href="${U.href('p', s)}" data-s="${s}"${s === p.slug ? ' aria-current="true"' : ''}><span class="th"><img alt="" src="${F[s].src}"></span><span class="nm">${P[s].name}</span><span class="pr">${s === p.slug ? 'cette pièce' : money(P[s].price)}</span></a>`).join('')}</div>
+    <div class="tg-bt"><button type="button" class="sb dark r tg-add"><span class="t" data-label="ajouter toute la table"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r to-table" href="${U.href('table', t.id)}"><span class="t" data-label="voir la table dressée"></span><span class="ic" aria-hidden="true">→</span></a></div></section>`;
 }
 function switchVar(s) {   // another piece of the family: back to the top, the piece crossfades, title, price and words follow
   if (!open || open.maison || open.slug === s || !P[s]) return;
@@ -519,9 +520,9 @@ function renderInfo(p) {   // the band: the price and two ways to buy. Under the
   const pc = m => { const s = .8 * ((m.cm || p.cm) / big) ** .5, k = Math.max(m.w, m.h), w = s * m.w / k * 100, h = s * m.h / k * 100;
     return `<figure class="pc"><span class="ph"><img src="${m.src}" alt="" loading="lazy" style="width:${w}%;height:${h}%;left:${(100 - w) / 2}%;top:${(100 - h) / 2}%"></span><figcaption>${m.label}</figcaption></figure>`; };
   const sibs = famKind(p) === 'with' ? FAM[p.fam].filter(s => s !== p.slug) : [];
-  const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.ref ? [['Réf.', p.ref]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="#/baobab/${p.slug}">voir sur le mur Baobab</a>`]] : [])];
+  const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.ref ? [['Réf.', p.ref]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="${U.href('baobab', p.slug)}">voir sur le mur Baobab</a>`]] : [])];
   fInfo.innerHTML = `<div class="buy"><p class="pr">${money(p.price)}</p><p class="su">${p.sub}</p></div>`
-    + blk('svc', 'Le service', `<dl>${SVC.map(([k, a, b], i) => `<div><dt>${k}</dt><dd>${i === 3 ? `<a class="to-maison" href="#/maison">${a}<small>${b}</small></a>` : `${a}<small>${b}</small>`}</dd></div>`).join('')}</dl>`)
+    + blk('svc', 'Le service', `<dl>${SVC.map(([k, a, b], i) => `<div><dt>${k}</dt><dd>${i === 3 ? `<a class="to-maison" href="${U.href('maison')}">${a}<small>${b}</small></a>` : `${a}<small>${b}</small>`}</dd></div>`).join('')}</dl>`)
     + blk('story', 'La pièce', `<p class="ds">${words(p.desc)}</p>`)
     + (pcs.length ? blk('set', 'Dans le coffret', `${p.whole ? fig(p.whole) : ''}<div class="pcs">${pcs.map(pc).join('')}</div>`) : '')
     + (p.box ? blk('boxed', 'Livré dans son coffret', fig(p.box)) : '')
@@ -545,7 +546,7 @@ function renderInfo(p) {   // the band: the price and two ways to buy. Under the
   // « commander »: the cash-on-delivery form when the site has one, otherwise the piece goes into the selection and the selection opens
   $$('.buy-now', ctas).forEach(b => { b.onclick = () => { const s = open?.slug || p.slug; if (typeof window.VHbuyNow === 'function') window.VHbuyNow(s); else { addToCart(s, 1); $('#bagBtn').click(); } }; });
   const bb = p.col === 'baobab';
-  fKicker.textContent = bb ? 'Baobab Collection' : C[p.col].name; fKicker.href = bb ? '#/baobab' : '#/c/' + p.col;
+  fKicker.textContent = bb ? 'Baobab Collection' : C[p.col].name; fKicker.href = bb ? U.href('baobab') : U.href('c', p.col);
   fKicker.onclick = e => {   // closing steps back in history first; the filter waits for that step or Back would erase it
     e.preventDefault(); const pushed = open?.pushed; closeFocus();
     const go = () => bb ? setTimeout(() => window.VHopen?.('baobab', p.slug), 120) : openCollection(p.col);
@@ -591,8 +592,8 @@ function openPanel({ title, slug = null, maison = false, push = true, col = null
   const tile = col && slug && $(`.pt[data-s="${slug}"] img`, gCol);   // from a collection's page the piece flies out of its tile
   open = { slug, maison, mates: [], pushed: !!wasPushed, src: p ? (col ? (tile ? { _img: tile } : null) : bySlug[slug]) : null, fromCol: col };
   const mv = col ? gridPage : shift;
-  const hash = maison ? '#/maison' : '#/p/' + slug;
-  if (push && !wasPushed && location.hash !== hash) { history.pushState({ f: 1 }, '', hash); open.pushed = true; }
+  const hash = maison ? U.href('maison') : U.href('p', slug);
+  if (push && !wasPushed && !U.is(hash)) { history.pushState({ f: 1 }, '', hash); open.pushed = true; }
   else history.replaceState(history.state, '', hash);
   $('#maison').hidden = !maison; car.hidden = maison; marq.hidden = true; ctx.hidden = maison; open.shown = slug; fInfo.hidden = maison; fKicker.hidden = maison; fBand.hidden = false; fBand.classList.toggle('prod', !maison);
   if (maison) renderMaison(); else { open.mates = buildCarousel(p); renderInfo(p); }
@@ -729,11 +730,11 @@ gGrid.innerHTML = COLS.map(c => { const ps = leadOrder(c);
     <button class="go" data-col="${c.id}"><span class="t" data-label="voir"></span><span class="ic" aria-hidden="true">→</span></button><span class="bar5"><i></i></span><span class="more">Glissez pour voir</span></div>
     <div class="g-info"><b>${c.name}</b><span>${ps.length} pièces</span></div></div>`; }).join('');
 { const last = COLS[COLS.length - 1];   // a lone last card gets the rest of its row as a note
-  if (COLS.length % 3 === 1 && last.note) gGrid.insertAdjacentHTML('beforeend', `<aside class="g-note"><p class="k">${last.universe}</p><h2>${last.name}</h2><p>${last.note}</p><a class="lk" href="#/c/${last.id}">voir les ${SHOWN.filter(p => p.col === last.id).length} pièces <span aria-hidden="true">→</span></a></aside>`); }
+  if (COLS.length % 3 === 1 && last.note) gGrid.insertAdjacentHTML('beforeend', `<aside class="g-note"><p class="k">${last.universe}</p><h2>${last.name}</h2><p>${last.note}</p><a class="lk" href="${U.href('c', last.id)}">voir les ${SHOWN.filter(p => p.col === last.id).length} pièces <span aria-hidden="true">→</span></a></aside>`); }
 {   // the grid ends on Baobab: a lit shelf of its candles, then the brand, and the way to its page
   const SHELF = [['baobab-r1-3', 104], ['baobab-l1-4', 62], ['baobab-m2-6', 92], ['baobab-m3-4', 60], ['baobab-r2-7', 90], ['baobab-m2-1', 100]]
     .filter(([s]) => P[s] && !P[s].hide);
-  gGrid.insertAdjacentHTML('beforeend', `<a class="g-baobab" href="#/baobab"><span class="gb-st" aria-hidden="true">${SHELF.map(([s, h], i) => `<img src="${P[s].img.src}" alt="" loading="lazy" draggable="false" style="--h:${h};--i:${i}">`).join('')}</span><span class="gb-tx"><span class="k">Distributeur exclusif · Nord du Maroc</span><b>Baobab</b><span class="gb-c">Collection</span><span class="gb-l">Bougies et diffuseurs de la maison bruxelloise, présentés comme sur le mur du showroom.</span><span class="lk">découvrir la collection <span aria-hidden="true">→</span></span></span></a>`);
+  gGrid.insertAdjacentHTML('beforeend', `<a class="g-baobab" href="${U.href('baobab')}"><span class="gb-st" aria-hidden="true">${SHELF.map(([s, h], i) => `<img src="${P[s].img.src}" alt="" loading="lazy" draggable="false" style="--h:${h};--i:${i}">`).join('')}</span><span class="gb-tx"><span class="k">Distributeur exclusif · Nord du Maroc</span><b>Baobab</b><span class="gb-c">Collection</span><span class="gb-l">Bougies et diffuseurs de la maison bruxelloise, présentés comme sur le mur du showroom.</span><span class="lk">découvrir la collection <span aria-hidden="true">→</span></span></span></a>`);
 }
 $('.g-baobab', gGrid).onclick = e => { e.preventDefault(); window.VHopen?.('baobab'); };
 { const n = COLS.length, W = ['', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix', 'Onze', 'Douze', 'Treize', 'Quatorze', 'Quinze', 'Seize', 'Dix-sept', 'Dix-huit', 'Dix-neuf', 'Vingt'];
@@ -761,7 +762,7 @@ const cards = $$('.card', gGrid).map(card => {
 });
 // a card is a collection: clicking it (or « voir ») opens that collection, its pieces alone on the field; Back returns to the grid
 function openFromCard(card) { openCollection(card.dataset.col); }
-function openCollection(id) { hideCursor(); if (location.hash !== '#/c/' + id) history.pushState({ col: 1 }, '', '#/c/' + id); holdHash = true; try { if (filter) setFilter(null, { quick: true }); if (!isGrid) setGrid(true, { quick: true }); } finally { holdHash = false; } showCol(id); }
+function openCollection(id) { hideCursor(); if (!U.is(U.href('c', id))) history.pushState({ col: 1 }, '', U.href('c', id)); holdHash = true; try { if (filter) setFilter(null, { quick: true }); if (!isGrid) setGrid(true, { quick: true }); } finally { holdHash = false; } showCol(id); }
 /* ───────── a collection's page: its name, then every piece in a grid, best first; a piece opens its sheet ───────── */
 let colId = null;
 const gCol = $('#gCol');
@@ -770,10 +771,10 @@ const gio2 = new IntersectionObserver(es => es.forEach(x => { if (!x.isIntersect
 function showCol(id, { y = 0, enter = true } = {}) {
   const c = C[id]; if (!c) return;
   colId = id; const ps = leadOrder(c);
-  gCol.innerHTML = `<a class="g-back" href="#/boutique"><span aria-hidden="true">←</span> Toutes les collections</a>
+  gCol.innerHTML = `<a class="g-back" href="${U.href('boutique')}"><span aria-hidden="true">←</span> Toutes les collections</a>
     <i class="g-pin" aria-hidden="true"></i><header class="g-ch"><h1 class="g-h"><span class="ln"><span>${c.name}</span></span></h1><p class="g-n">${ps.length} pièces</p></header>
     ${c.note ? `<p class="g-p">${c.note}</p>` : '<div class="g-sp"></div>'}${brandChips(ps)}
-    <div class="pgrid">${ps.map(p => `<a class="pt" href="#/p/${p.slug}" data-s="${p.slug}" data-b="${p.brand || ''}"><span class="ph"><img alt="" src="${F[p.slug].src}" loading="lazy" draggable="false">${(p.views || []).filter(v => F[v.tag]).slice(0, 1).map(v => `<img class="v2" alt="" src="${F[v.tag].src}" data-v="${v.tag}" loading="lazy" draggable="false">`).join('')}</span><span class="pi"><span class="nm">${p.name}</span><span class="pr">${money(p.price)}</span>${VARLEAD[p.slug] ? `<span class="vc">${varCount(p)} ${varWord(p)}</span>` : ''}</span></a>`).join('')}</div>`;
+    <div class="pgrid">${ps.map(p => `<a class="pt" href="${U.href('p', p.slug)}" data-s="${p.slug}" data-b="${p.brand || ''}"><span class="ph"><img alt="" src="${F[p.slug].src}" loading="lazy" draggable="false">${(p.views || []).filter(v => F[v.tag]).slice(0, 1).map(v => `<img class="v2" alt="" src="${F[v.tag].src}" data-v="${v.tag}" loading="lazy" draggable="false">`).join('')}</span><span class="pi"><span class="nm">${p.name}</span><span class="pr">${money(p.price)}</span>${VARLEAD[p.slug] ? `<span class="vc">${varCount(p)} ${varWord(p)}</span>` : ''}</span></a>`).join('')}</div>`;
   $$('.pt img', gCol).forEach(im => place(im, im.dataset.v || im.closest('.pt').dataset.s, .66));   // a piece with another view shows it on hover
   $$('.pt', gCol).forEach((a, k) => { a._k = k; a.onclick = e => { e.preventDefault(); openFromCol(a.dataset.s); };
     if (enter && !RM) { gsap.set(a, { opacity: 0 }); gio2.observe(a); } });
@@ -896,11 +897,11 @@ openGroup(null);
 
 /* ───────── routing ───────── */
 let ignorePop = false;
-function baseHash() { return colId ? '#/c/' + colId : filter ? '#/f/' + filter : isGrid ? '#/boutique' : '#/'; }
+function baseHash() { return colId ? U.href('c', colId) : filter ? U.href('f', filter) : isGrid ? U.href('boutique') : U.href(); }
 let holdHash = false;
 function syncHash() { if (!open && !holdHash) history.replaceState(null, '', baseHash()); }
-function parse(h = location.hash) {
-  const m = h.replace(/^#\/?/, '').split('/');
+function parse() {
+  const m = U.parts();
   if (m[0] === 'p' && P[m[1]]) return { focus: m[1] };
   if (m[0] === 'c' && C[m[1]]) return { col: m[1] };
   if (m[0] === 'f' && C[m[1]]) return { filter: m[1] };

@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- the site's root: every picture, style and script is read from it, whatever the address shown (url.js). tools/build-pages.py sets it per page -->
+<base href="./">
+<script>(function(b){var d=b.getAttribute('data-depth');if(d!==null){var s=location.pathname.split('/').slice(1,1+ +d);b.setAttribute('href','/'+s.join('/')+(s.length?'/':''))}b.href=b.href})(document.querySelector('base'))</script>
+<!-- seo: tools/build-pages.py writes this block for every page it builds -->
 <title>Vogue Home · L’art de recevoir · Tanger</title>
 <meta name="description" content="Art de table, verrerie, bougies et décoration. Showroom à Tanger, livraison partout au Maroc.">
 <meta name="theme-color" content="#F4F0E8">
@@ -18,6 +22,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "HomeGoodsStore", "name": "Vogue Home", "url": "https://badro99.github.io/vogue-home/", "image": "https://badro99.github.io/vogue-home/img/og.jpg?v=3", "description": "Art de table, verrerie, bougies et décoration. Showroom à Tanger, livraison partout au Maroc.", "telephone": "+212661507462", "priceRange": "MAD", "address": {"@type": "PostalAddress", "streetAddress": "Avenue Youssef Ibn Tachfine, Résidence Chahbae C", "addressLocality": "Tanger", "addressCountry": "MA"}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Saturday"], "opens": "10:30", "closes": "20:30"}, {"@type": "OpeningHoursSpecification", "dayOfWeek": "Friday", "opens": "10:30", "closes": "12:30"}, {"@type": "OpeningHoursSpecification", "dayOfWeek": "Friday", "opens": "13:30", "closes": "20:30"}], "sameAs": ["https://www.instagram.com/voguehome_tangier/"]}</script>
+<!-- /seo -->
 <link rel="icon" type="image/png" href="img/icon-64.png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,6 +37,7 @@
 <link rel="stylesheet" href="search.css?v=1">
 </head>
 <body class="booting">
+<!-- page -->
 
 <!-- the field: every piece in its own square, at its real size; drag, throw, wheel, zoom -->
 <div id="shift">
@@ -49,7 +55,7 @@
 </main>
 
 <header id="nav">
-  <a class="brand" href="#/" aria-label="Vogue Home, accueil">
+  <a class="brand" href="./" aria-label="Vogue Home, accueil">
     <i class="mark" aria-hidden="true"></i>
   </a>
   <button class="loupe" id="searchBtn" type="button" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M15.4 15.4L21 21" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></button>
@@ -66,10 +72,10 @@
     <div class="pills" id="menuPills">
       <button class="pill dark x" data-close aria-label="Fermer le menu"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
       <button class="pill dark" data-go="grid"><b>+</b> collections</button>
-      <a class="pill dark" href="#/table" data-go="table">dresser la table</a>
-      <a class="pill dark" href="#/cadeau" data-go="cadeau">idées cadeaux</a>
-      <a class="pill dark" href="#/baobab" data-go="baobab">baobab collection</a>
-      <a class="pill dark" href="#/maison" data-go="maison">la maison</a>
+      <a class="pill dark" href="table/" data-go="table">dresser la table</a>
+      <a class="pill dark" href="cadeau/" data-go="cadeau">idées cadeaux</a>
+      <a class="pill dark" href="baobab/" data-go="baobab">baobab collection</a>
+      <a class="pill dark" href="maison/" data-go="maison">la maison</a>
       <a class="pill dark" href="https://wa.me/212661507462" target="_blank" rel="noopener">nous écrire</a>
     </div>
   </div>
@@ -91,7 +97,7 @@
   <div id="fIn">
     <!-- the collection and the name stay pinned at the top: the piece and its details scroll up under them -->
     <header id="fHead"><div class="fh-in">
-      <a id="fKicker" href="#/"></a>
+      <a id="fKicker" href="./"></a>
       <h2 id="fTitle"></h2>
     </div></header>
     <div id="stage"><div id="car"></div></div>
@@ -120,9 +126,10 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/Draggable.min.js" integrity="sha384-IJ0us7IOIdtwqJI237hVYv2U3Qt2IL5AkFeroJOnvSYXbNLBxkQ9xQ2sdidcbzTr" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/InertiaPlugin.min.js" integrity="sha384-hyQEhO+HeN2EhyXzCsnqdqptUcD/Mw8xhmmTdECpYOUUNLvSfImrkF05wdz+ncnh" crossorigin="anonymous"></script>
 <script src="data.js?v=72"></script>
-<script src="baobab.js?v=10"></script>
-<script src="extras.js?v=21"></script>
-<script src="search.js?v=2"></script>   <!-- loads synonyms.js and tags.js itself, when the search is near -->
-<script src="app.js?v=98"></script>
+<script src="url.js?v=2"></script>
+<script src="baobab.js?v=11"></script>
+<script src="extras.js?v=22"></script>
+<script src="search.js?v=3"></script>   <!-- loads synonyms.js and tags.js itself, when the search is near -->
+<script src="app.js?v=99"></script>
 </body>
 </html>

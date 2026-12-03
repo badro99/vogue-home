@@ -10,8 +10,9 @@
 'use strict';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, D = RM ? .001 : 1;
-const firstHash = location.hash;   // app.js settles its own hash at boot; a shared #/recherche/<words> link is read before that
-const ROUTE = '#/recherche';
+const U = window.VHurl;   // the addresses (url.js)
+const firstParts = U.parts();   // app.js settles its own address at boot; a shared recherche/<words> link is read before that
+const ROUTE = 'recherche', at = q => U.href(ROUTE, q);
 let A;
 
 /* ───────── words ───────── */
@@ -210,7 +211,7 @@ function make() {
 
 function card(p) {
   const f = A.F[p.slug] || { src: p.img.src };
-  return `<a class="vs-c" href="#/p/${p.slug}" data-s="${p.slug}"><span class="ph"><img alt="" loading="lazy" decoding="async" src="${f.src}"></span>
+  return `<a class="vs-c" href="${U.href('p', p.slug)}" data-s="${p.slug}"><span class="ph"><img alt="" loading="lazy" decoding="async" src="${f.src}"></span>
     <span class="pi"><span class="nm">${esc(p.name)}</span><span class="pr">${esc(A.money(p.price))}</span></span></a>`;
 }
 function draw() {
@@ -229,7 +230,7 @@ function run(now) {
   if (q === lastQ && !now) return; lastQ = q;
   $('.vs-clr', el).hidden = !input.value;
   $$('.pill', pills).forEach(b => b.setAttribute('aria-pressed', String(fold(b.dataset.q) === fold(q))));
-  try { history.replaceState(history.state, '', ROUTE + (q ? '/' + encodeURIComponent(q) : '')); } catch (e) { }
+  try { history.replaceState(history.state, '', at(q)); } catch (e) { }
   grid.textContent = ''; drawn = 0; el.scrollTop = 0;
   el.classList.toggle('has-q', !!q);
   if (fold(q).length < 2) { shown = []; meta.innerHTML = q ? '' : 'Un objet, une couleur, une matière, une occasion, en français, en anglais, en espagnol, en arabe ou en darija.'; el.classList.remove('empty'); draw(); return; }
@@ -271,7 +272,7 @@ function open({ q = '', push = true } = {}) {
   if (document.body.classList.contains('cart-open')) $('#cartClose')?.click();
   st = { pushed: false, back: document.activeElement, inert: BEHIND.map(s => $(s)).filter(Boolean).map(x => [x, x.inert]) };
   st.inert.forEach(([x]) => x.inert = true);
-  const h = ROUTE + (q ? '/' + encodeURIComponent(q) : '');
+  const h = at(q);
   if (push) { history.pushState({ vs: 1 }, '', h); st.pushed = true; } else history.replaceState(history.state, '', h);
   document.body.classList.add('vs-open');
   gsap.killTweensOf(el); el.hidden = false; el.inert = false;
@@ -301,12 +302,12 @@ function close({ fromHistory = false, then = null } = {}) {
     const go = () => { if (fired) return; fired = true; removeEventListener('popstate', go); after(); };
     addEventListener('popstate', go); setTimeout(go, 400);
     ignoreNextPop = true; history.back();
-  } else { history.replaceState(null, '', A.isGrid ? '#/boutique' : '#/'); after(); }
+  } else { history.replaceState(null, '', U.href(A.isGrid ? 'boutique' : '')); after(); }
 }
 function pick(slug) {
   close({ then: () => setTimeout(() => {
-    try { A.focusOn(slug); } catch (e) { location.hash = '#/p/' + slug; }
-    if (!A.open) location.hash = '#/p/' + slug;
+    try { A.focusOn(slug); } catch (e) { U.go(U.href('p', slug)); }
+    if (!A.open) U.go(U.href('p', slug));
   }, RM ? 0 : 120) });
 }
 
@@ -335,12 +336,12 @@ function init() {
   }, true);
   addEventListener('popstate', () => {
     if (ignoreNextPop) { ignoreNextPop = false; return; }
-    const on = location.hash.startsWith(ROUTE);
+    const m = U.parts(), on = m[0] === ROUTE;
     if (st && !on) close({ fromHistory: true });
-    else if (!st && on) open({ q: decodeURIComponent(location.hash.slice(ROUTE.length + 1)), push: false });
+    else if (!st && on) open({ q: m[1] || '', push: false });
   });
-  if (firstHash.startsWith(ROUTE)) loadWords();
-  if (firstHash.startsWith(ROUTE)) setTimeout(() => open({ q: decodeURIComponent(firstHash.slice(ROUTE.length + 1)), push: false }), 80);
+  if (firstParts[0] === ROUTE) loadWords();
+  if (firstParts[0] === ROUTE) setTimeout(() => open({ q: firstParts[1] || '', push: false }), 80);
   window.VHsearch = { open, close, search: q => search(q).list.map(p => p.slug), fold, words };
 }
 addEventListener('vh:ready', init, { once: true });

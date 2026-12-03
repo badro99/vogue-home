@@ -10,7 +10,8 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, D = RM ? .001 : 1;
 const WA = 'https://wa.me/212661507462?text=';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const firstHash = location.hash;
+const U = window.VHurl;   // the addresses (url.js)
+const firstParts = U.parts();   // read before app.js settles its own address at boot
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 let A;   // app.js handle
 addEventListener('vh:ready', () => { A = window.VHapp; init(); }, { once: true });
@@ -18,8 +19,8 @@ addEventListener('vh:ready', () => { A = window.VHapp; init(); }, { once: true }
 function init() {
   // the opening-hours line under the logo is gone (owner, 1 Dec): the hours stay in « La maison »; shopClock() is kept for later
   overlays();
-  const r = route(firstHash);
-  if (r) setTimeout(() => openOverlay(r, { push: false, arg: routeArg(firstHash) }), 60);   // after app.js has settled its own hash
+  const r = route(firstParts);
+  if (r) setTimeout(() => openOverlay(r, { push: false, arg: routeArg(firstParts) }), 60);   // after app.js has settled its own hash
 }
 
 /* ───────── 1 · the showroom on Tanger time ───────── */
@@ -36,7 +37,7 @@ function shopState(now = new Date()) {
 }
 function shopClock() {
   const a = document.createElement('a');
-  a.id = 'shop'; a.href = '#/maison';
+  a.id = 'shop'; a.href = U.href('maison');
   a.innerHTML = '<i class="dot" aria-hidden="true"></i><span class="l1"></span><span class="l2"></span>';
   $('#nav').appendChild(a);
   a.addEventListener('click', e => { e.preventDefault(); A.openMaison(); });
@@ -53,14 +54,15 @@ window.VHshop = shopState;   // for tests
 
 /* ───────── overlays: the table and the gift finder share a frame ───────── */
 let ov = null;   // { name, el, pushed }
-const ROUTES = { table: '#/table', cadeau: '#/cadeau', baobab: '#/baobab' };
-const routeArg = h => (h || '').replace(/^#\/?/, '').split('/')[1] || null;
-const route = h => { const m = (h || '').replace(/^#\/?/, '').split('/')[0]; return ROUTES[m] ? m : null; };
+const ROUTES = { table: U.href('table'), cadeau: U.href('cadeau'), baobab: U.href('baobab') };   // table/<id>/ and baobab/<piece>/ open one, then the address keeps the overlay alone
+const routeArg = m => m[1] || null;   // m: an address's parts, U.parts()
+const route = m => ROUTES[m[0]] ? m[0] : null;
+const home = () => U.href(A.isGrid ? 'boutique' : '');
 function overlays() {
   $$('[data-go="table"],[data-go="cadeau"],[data-go="baobab"]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); A.closeGroups(); openOverlay(b.dataset.go); }));
   window.VHopen = (name, arg) => openOverlay(name, { arg });
   addEventListener('keydown', e => { if (ov && e.key === 'Escape') { e.stopImmediatePropagation(); closeOverlay(); } }, true);
-  addEventListener('popstate', () => { const r = route(location.hash); if (ov && r !== ov.name) { if (r) openOverlay(r, { push: false, arg: routeArg(location.hash) }); else closeOverlay({ fromHistory: true }); } else if (!ov && r) openOverlay(r, { push: false, arg: routeArg(location.hash) }); });   // Back from one overlay to another opens it
+  addEventListener('popstate', () => { const m = U.parts(), r = route(m); if (ov && r !== ov.name) { if (r) openOverlay(r, { push: false, arg: routeArg(m) }); else closeOverlay({ fromHistory: true }); } else if (!ov && r) openOverlay(r, { push: false, arg: routeArg(m) }); });   // Back from one overlay to another opens it
 }
 function frame(name, label) {
   const el = document.createElement('section');
@@ -75,9 +77,9 @@ function openOverlay(name, { push = true, arg = null } = {}) {
   if (A.open) A.closeFocus('swap');
   A.hideCursor();
   const el = name === 'table' ? buildTable() : name === 'cadeau' ? buildGift()
-    : window.VHov[name]({ frame, splitWords, A, close: then => { closeOverlay({ quiet: true }); history.replaceState(null, '', A.isGrid ? '#/boutique' : '#/'); then?.(); } });
+    : window.VHov[name]({ frame, splitWords, A, close: then => { closeOverlay({ quiet: true }); history.replaceState(null, '', home()); then?.(); } });
   ov = { name, el, pushed: false };
-  if (push && location.hash !== ROUTES[name]) { history.pushState({ ov: 1 }, '', ROUTES[name]); ov.pushed = true; }
+  if (push && !U.is(ROUTES[name])) { history.pushState({ ov: 1 }, '', ROUTES[name]); ov.pushed = true; }
   else history.replaceState(history.state, '', ROUTES[name]);
   document.body.classList.add('ov-open');
   gsap.fromTo(el, { clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0% 0 0 0)', duration: .9 * D, ease: 'expo.inOut' });
@@ -87,7 +89,7 @@ function openOverlay(name, { push = true, arg = null } = {}) {
 function closeOverlay({ fromHistory = false, quiet = false } = {}) {
   if (!ov) return;
   const o = ov; ov = null;
-  if (!fromHistory && !quiet) { if (o.pushed) history.back(); else history.replaceState(null, '', A.isGrid ? '#/boutique' : '#/'); }
+  if (!fromHistory && !quiet) { if (o.pushed) history.back(); else history.replaceState(null, '', home()); }
   document.body.classList.remove('ov-open');
   if (quiet || RM) { o.el.remove(); return; }
   gsap.to(o.el, { clipPath: 'inset(0 0 100% 0)', duration: .7, ease: 'expo.inOut', onComplete: () => o.el.remove() });
@@ -137,7 +139,7 @@ const GROUPS = [
   ['Centre de table', ['centre']],
 ];
 const TB = s => A.F[s].tb || A.F[s];   // what lies on the table: the overhead shot when the piece is photographed from the front
-// tables dressed at the showroom, ready to load: #/table/<id> opens one
+// tables dressed at the showroom, ready to load: table/<id>/ opens one
 const TABLES = [
   { id: 'tulipe', name: 'La table Tulipe', seats: 4, surface: 'marbre',
     picks: ['set-de-table-tresse', 'assiettes-tulipe', 'serviette-noeud-bleu', 'bol-tulipe', 'verre-pied-diamant', 'coquetier-lune', 'cuillere-goutte', 'cuillere-cafe-goutte', 'fourchette-goutte', 'couteau-goutte', 'soupiere-tulipe', 'saladier-tulipe', 'saliere-colonne'] },
