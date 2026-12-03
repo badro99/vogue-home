@@ -42,6 +42,17 @@ STOP.delete('te');   // « té » (Spanish tea) folds to « te »: a word to kee
 
 /* ───────── the index ───────── */
 let IDX = null;
+/* the words (synonyms.js, tags.js: ~90 KB) are not on the first screen's path: they load when the search comes near (the
+   loupe hovered, touched or focused, a search opened, a shared search link) or once the page has settled. Until then a search
+   reads names and descriptions; the index is rebuilt with the words as soon as they land, and an open search runs again */
+const WORDS = ['synonyms.js?v=1', 'tags.js?v=1'];   // their ?v= stamps live here now, not in index.html
+let wordsP = null;
+function loadWords() {
+  if (window.VH_SYN && window.VH_TAGS) return Promise.resolve();
+  return wordsP || (wordsP = Promise.all(WORDS.map(src => new Promise(ok => {
+    const s = document.createElement('script'); s.src = src; s.async = false; s.onload = s.onerror = ok; document.head.appendChild(s);
+  }))).then(() => { IDX = null; if (st) run(true); }));
+}
 function build() {
   const SYN = window.VH_SYN || {}, TAGS = window.VH_TAGS || {};
   const tagWord = new Map();      // stemmed word -> Map(tag -> quality): a single-word synonym 1, a word inside a phrase .7
@@ -253,6 +264,7 @@ function onKey(e) {
 let st = null;   // { pushed, inert: [[el, was]] }
 const BEHIND = ['#shift', '#gridPage', '#nav', '#viewBtn', '#bar', '#zoom', '#focus', '#fClose', '#cart'];
 function open({ q = '', push = true } = {}) {
+  loadWords();
   if (st) { if (q) { input.value = q; run(true); } input.focus(); return; }
   if (!el) make();
   A.closeGroups?.(); A.hideCursor?.();
@@ -311,6 +323,8 @@ function init() {
   A = window.VHapp;
   const b = loupe();
   b.addEventListener('click', () => open());
+  ['pointerenter', 'pointerdown', 'focus'].forEach(ev => b.addEventListener(ev, loadWords, { once: true, passive: true }));
+  (window.requestIdleCallback ? f => setTimeout(() => requestIdleCallback(f, { timeout: 3000 }), 6000) : f => setTimeout(f, 6000))(loadWords);   // after the opening has played
   // the loupe sits just left of « Sélection », whose width changes with its count
   const bag = $('#bagBtn'), fit = () => document.documentElement.style.setProperty('--bagw', bag.offsetWidth + 'px');
   fit(); if (window.ResizeObserver) new ResizeObserver(fit).observe(bag);
@@ -325,6 +339,7 @@ function init() {
     if (st && !on) close({ fromHistory: true });
     else if (!st && on) open({ q: decodeURIComponent(location.hash.slice(ROUTE.length + 1)), push: false });
   });
+  if (firstHash.startsWith(ROUTE)) loadWords();
   if (firstHash.startsWith(ROUTE)) setTimeout(() => open({ q: decodeURIComponent(firstHash.slice(ROUTE.length + 1)), push: false }), 80);
   window.VHsearch = { open, close, search: q => search(q).list.map(p => p.slug), fold, words };
 }

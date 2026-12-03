@@ -36,6 +36,7 @@ document.addEventListener('error', e => {
   const im = e.target;
   if (!(im instanceof HTMLImageElement)) return;
   const n = +(im.dataset.retry || 0), base = (im.getAttribute('src') || '').split('?')[0];
+  if (im._full && base && base !== im._full) { im.src = im._full; return; }   // a field piece whose smaller copy is missing takes its full picture
   im.classList.add('miss');
   if (n >= 3 || !base) return;
   im.dataset.retry = n + 1;
@@ -45,7 +46,7 @@ document.addEventListener('load', e => { if (e.target instanceof HTMLImageElemen
 let booting = true, open = null, isGrid = false, filter = null;
 
 let F;
-try { F = await (await fetch('img/f/index.json?v=54')).json(); }   // versioned with data.js: a cached list without a new piece would break it
+try { F = await (await fetch('img/f/index.json?v=54')).json(); }   // versioned with data.js: a cached list without a new piece would break it. index.html preloads the same URL: keep both stamps equal
 catch (e) { F = Object.fromEntries(VH.products.map(p => { const i = p.top || p.img; return [p.slug, { src: i.src, w: i.w, h: i.h, pad: 0, cm: p.cmTop || p.cm }]; })); }
 
 /* real size: share of a square box taken by the object's longest side (a 17 cm bowl ≈ 43 %, like Palmer) */
@@ -60,6 +61,9 @@ function place(img, slug, fixed = 0) {     // size a padded field image inside i
 const flyers = new Set();
 function flyer(img) {
   const r = img.getBoundingClientRect(), f = new Image(); f.alt = ''; f.className = 'flyer'; f.decoding = 'sync'; f.src = img.currentSrc || img.src;
+  // a slide whose full picture is still on its way flies with the field's smaller copy, which the full one replaces as soon as it lands
+  const lo = !(img.complete && img.naturalWidth) && bySlug[img.closest('.slide')?.dataset.s]?._img;
+  if (lo?.complete && lo.naturalWidth) { f.src = lo.currentSrc; img.decode().then(() => { if (f.isConnected) f.src = img.currentSrc || img.src; }, () => { }); }
   Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   document.body.appendChild(f); img.style.visibility = 'hidden'; f._of = img; flyers.add(f); return f;
 }
@@ -97,12 +101,24 @@ function unclump(v, nc) {
   }
   return v;
 }
+/* the field never shows a piece bigger than its square (zoomed in, + 15 % under a desktop cursor): it loads the smallest copy
+   from tools/field_sizes.py that is sharp at that size (F[slug].v lists them), the full picture otherwise.
+   F[slug].src stays the full picture: the product page, the table and the search use it */
+const DPR = Math.min(3, devicePixelRatio || 1);
+let pickW = innerWidth;
+function fieldSrc(slug) {
+  const f = F[slug]; if (!f.v) return f.src;
+  const need = innerWidth * (phone() ? .5 : .2) * frac(f.cm) * (1 + 2 * (f.pad || 0)) * DPR * (HOVER ? 1.15 : 1);
+  const L = f.v.find(L => L >= need * .92);
+  return L ? f.src.replace(/^img\/f\//, `img/f/${L}/`) : f.src;
+}
 const items = ORDER.map(slug => {
   const p = P[slug], a = document.createElement('a');
   a.className = 'it'; a.href = '#/p/' + slug; a.dataset.slug = slug; a.setAttribute('role', 'listitem');
   a.setAttribute('aria-label', `${p.name}, ${money(p.price)}`); a.draggable = false;
   const im = new Image(); im.alt = ''; im.decoding = 'async'; im.draggable = false; place(im, slug); a.appendChild(im);
-  a._p = p; a._img = im; a._shown = false; a._src = F[slug].src;   // the picture loads when the piece comes near the view (feed)
+  a._p = p; a._img = im; a._shown = false; a._src = fieldSrc(slug); im._full = F[slug].src;   // the picture loads when the piece comes near the view (feed)
+  im.addEventListener('load', feedSoon); im.addEventListener('error', feedSoon);   // a finished download frees its place in the queue
   return a;
 });
 const bySlug = Object.fromEntries(items.map(e => [e.dataset.slug, e]));
@@ -140,17 +156,46 @@ function geo() {   // the section's rectangle and scale, with the cache kept fre
 }
 function rectOf(e, { sr, sc }) { const g = e._g; if (!g) return null; const l = sr.left + g[0] * sc, t = sr.top + g[1] * sc, w = g[2] * sc, h = g[3] * sc; return { left: l, top: t, width: w, height: h, right: l + w, bottom: t + h }; }
 const near = (r, m) => r && r.right > -m && r.left < innerWidth + m && r.bottom > -m && r.top < innerHeight + m;
-function feed(fresh) {   // pictures load for the pieces within about one screen of the view, ahead of the drag
+/* pictures load for the pieces within about one screen of the view, ahead of the drag. What is on screen goes first, in
+   waves from its centre; the ring around it follows a few at a time, nearest first, once the screen is served. (150 downloads
+   started together shared the line: the first piece of a 4G phone arrived after ~3 s.) A piece can still be loaded by hand
+   with e._fed = true; e._img.src = e._src */
+let feedHold = false, feedT = 0;   // feedHold: a product opened by its link keeps the line for its own picture first
+const RING = phone() ? 6 : 10, WAVE = phone() ? 12 : 18;   // downloads at once: around the screen / on it
+function feed(fresh) {
   if (fresh) geoRefresh();
-  const G = geo(), m = Math.max(innerWidth, innerHeight) * .9;
-  for (const e of items) if (!e._fed && near(rectOf(e, G), m)) { e._fed = true; e._img.src = e._src; }
+  if (feedHold) return;
+  if (innerWidth > pickW * 1.1) {   // the window grew: a copy that is now too small gives way to a bigger one
+    pickW = innerWidth;
+    const px = s => +(s.match(/^img\/f\/(\d+)\//)?.[1] || 1e4);
+    for (const e of items) { const s = fieldSrc(e.dataset.slug); if (px(s) > px(e._src)) { e._src = s; if (e._fed) e._img.src = s; } }
+  }
+  const G = geo(), m = Math.max(innerWidth, innerHeight) * .9, on = Math.min(innerWidth, innerHeight) * .1;
+  const cx = innerWidth / 2, cy = innerHeight / 2, view = [], ring = [], now = performance.now();
+  let busy = 0, waiting = 0;
+  for (const e of items) {
+    if (e._fed) { if (!e._img.complete && now - (e._at || 0) < 4000) { busy++; if (e._img.fetchPriority === 'high') waiting++; } continue; }   // a stalled download stops holding its place after 4 s
+    const r = rectOf(e, G); if (!near(r, m)) continue;
+    (near(r, on) ? view : ring).push([Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy), e]);
+  }
+  // the screen in waves from its centre (the opening shows four screens at once: ~75 pieces on a phone), then the ring
+  if (view.length) { view.sort((a, b) => a[0] - b[0]); for (const [, e] of view.slice(0, Math.max(0, WAVE - waiting))) fetchPiece(e, 'high'); return; }
+  if (waiting || busy >= RING || !ring.length) return;
+  ring.sort((a, b) => a[0] - b[0]);
+  for (const [, e] of ring.slice(0, RING - busy)) fetchPiece(e, 'low');
 }
+function fetchPiece(e, pri) { e._fed = true; e._at = performance.now(); e._img.fetchPriority = pri; e._img.src = e._src; }
+// the field shows a smaller copy; the piece's page shows the full picture, so a hover or a touch fetches it ahead of the click
+const warmed = new Set();
+const warm = ev => { const it = ev.target.closest?.('.it'), s = it?.dataset.slug; if (s && !warmed.has(s) && it._src !== F[s].src) { warmed.add(s); new Image().src = F[s].src; } };
+sec.addEventListener('pointerover', warm, { passive: true }); sec.addEventListener('pointerdown', warm, { passive: true });
+function feedSoon() { if (!feedT) feedT = requestAnimationFrame(() => { feedT = 0; if (!isGrid) feed(); }); }
 let lastCheck = 0, lastFeed = 0;   // every 120 ms, any piece that has come into view and not appeared yet pops in
 gsap.ticker.add(() => {
   const now = performance.now();
   if (!isGrid && now - lastFeed > 140) { lastFeed = now; feed(); }
   if (now - lastCheck < 120 || booting || isGrid || zooming) return; lastCheck = now;
-  const G = geo(), fresh = live().filter(e => !e._shown && near(rectOf(e, G), 40));
+  const G = geo(), fresh = live().filter(e => !e._shown && e._fed && e._img.complete && near(rectOf(e, G), 40));   // a piece pops once its picture is there, not empty
   if (fresh.length) pop(fresh, { amount: Math.min(.5, fresh.length * .04) });
 });
 function inView(e, m = 0) { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > -m && r.left < innerWidth + m && r.bottom > -m && r.top < innerHeight + m; }
@@ -888,6 +933,8 @@ window.VHapp = { P, C, F, money, place, addToCart, toast, focusOn, closeGroups, 
 dispatchEvent(new Event('vh:ready'));
 
 /* ───────── first load: the whole collection small, then the field comes close ───────── */
+// the faces' stylesheet no longer holds the page (index.html): a title measured in the fallback face is measured again when they land
+document.fonts?.addEventListener?.('loadingdone', () => { if (open) fitTitle(); });
 const r0 = parse();
 // the opening plays on every real arrival, a reload included; only Back or Forward into the site skips it (and a test can skip it through sessionStorage vhIntro = 'skip')
 const navType = performance.getEntriesByType?.('navigation')?.[0]?.type;
@@ -897,6 +944,7 @@ updateViewBtn(); zoomButtons();
 const finish = () => { booting = false; body.classList.remove('booting'); drag.enable(); setBounds(); sec.classList.add('ease'); };
 const deep = r0.focus || r0.maison || r0.grid || r0.col;
 if (RM || deep || seen) {
+  feedHold = !!deep;   // a link to a piece, a collection or the house: what it opens loads first, the field behind it after
   dims(100); gsap.set(xp, { scale: 1 }); B = bounds(); const c = centre();
   gsap.set(sec, { x: clamp(c.x, B.minX, B.maxX), y: clamp(c.y, B.minY, B.maxY) }); drag.update(); feed(true);
   gsap.set(UI, { y: 0, opacity: 1 }); finish();
@@ -906,12 +954,24 @@ if (RM || deep || seen) {
   else if (r0.maison) openPanel({ title: 'La maison', maison: true, push: false });
   else { syncHash(); pop(visible(), { amount: RM ? 0 : .8 }); }
   if (deep) live().forEach(e => { if (!e._shown) { e._shown = true; gsap.set(e._img, { scale: 1 }); } });
+  if (deep) {
+    const go = () => { if (feedHold) { feedHold = false; if (!isGrid) feed(true); } }, im = r0.focus && $('#car .slide img');
+    if (im) im.decode().then(go, go);
+    setTimeout(go, im ? 2500 : 1200);
+  }
 } else {
   drag.disable(); dims(200); gsap.set(xp, { scale: .5 }); gsap.set(UI, { y: 30, opacity: 0 });
   const c = centre(); gsap.set(sec, { x: c.x, y: c.y }); drag.update(); feed(true);
   syncHash();
-  await Promise.race([Promise.all(visible().slice(0, 24).map(e => e._img.decode().catch(() => { }))), new Promise(r => setTimeout(r, 1500))]);
-  pop(visible(), { amount: 1.5, delay: .25 });
+  // the opening starts once the dozen pieces nearest the centre are in (the screen's pictures load first, the smallest copy
+  // that is sharp). Each piece still pops at its random moment of the same 1.5 s, or as soon as its picture lands if that is later
+  const mid = visible().map(e => { const r = e.getBoundingClientRect(); return [Math.hypot(r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2), e]; })
+    .sort((a, b) => a[0] - b[0]).slice(0, 12).map(x => x[1]).filter(e => e._fed);
+  await Promise.race([Promise.all(mid.map(e => e._img.decode().catch(() => { }))), new Promise(r => setTimeout(r, 1500))]);
+  visible().forEach(e => {
+    e._shown = true; const im = e._img, go = () => gsap.to(im, { scale: 1, duration: .5 * D, ease: 'back.out(1.7)', overwrite: 'auto' });
+    gsap.delayedCall((.25 + Math.random() * 1.5) * D, () => { if (e._fed && im.complete) go(); else { im.addEventListener('load', go, { once: true }); im.addEventListener('error', go, { once: true }); } });
+  });
   zoomXp(.5, 1, { duration: 2, delay: 2, onComplete: () => {
     const W = xp.offsetWidth, H = xp.offsetHeight; dims(100);
     gsap.set(sec, { x: drag.x + (xp.offsetWidth - W) / 2, y: drag.y + (xp.offsetHeight - H) / 2 }); drag.update();
