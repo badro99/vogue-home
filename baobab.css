@@ -50,3 +50,19 @@
   .bb-cap{flex-direction:column;gap:2px}
 }
 .to-wall,.to-table{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+
+/* under the wall: the whole collection */
+.bb-all{width:min(1180px,calc(100% - 48px));margin:72px 0 24px}
+.bb-ah{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--hair);padding-top:26px;margin-bottom:22px}
+.bb-ah h3{font:500 40px/1 var(--serif);letter-spacing:-.045em;color:var(--green)}
+.bb-n{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.bb-kinds{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:34px}
+.bb-kinds .pill{height:34px;padding:0 16px;font-size:11.5px;letter-spacing:.06em}
+.bb-kinds .pill b{font-weight:400;color:var(--muted);margin-left:6px}
+.bb-kinds .pill[aria-pressed="true"]{background:var(--green);color:var(--paper);box-shadow:none}
+.bb-kinds .pill[aria-pressed="true"] b{color:inherit;opacity:.7}
+@media (max-width:760px){
+  .bb-all{width:calc(100% - 32px);margin-top:48px}
+  .bb-ah h3{font-size:30px}
+  .bb-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 10px}
+}

@@ -14,10 +14,23 @@ const VIEW = Object.fromEntries(VH.products.flatMap(p => (p.views || []).map(v =
 const PV = s => P[s] || VIEW[s];
 const SHOWN = VH.products.filter(p => !p.hide);   // p.hide: a single piece sold inside a set (it lives in the set's « more »), kept for the table builder only
 const C = Object.fromEntries(VH.collections.map(c => [c.id, c]));
+/* Baobab Collection has its own page (the showroom's wall, window.VHov.baobab): its pieces stay out of the field, the grid and the filter */
+const COLS = VH.collections.filter(c => c.id !== 'baobab');
 /* a family: the same piece in other colours or sizes, or the pieces of one series. Each keeps its own card, price and line
    in the selection; further down its page come the others (VH.fams names the section), and a tap opens one in place */
 const FAMS = VH.fams || {}, FAM = Object.fromEntries(Object.entries(FAMS).map(([k, f]) => [k, (f.ids || []).filter(s => P[s])]));
 const famKind = p => p.fam && FAM[p.fam]?.length > 1 ? FAMS[p.fam].kind : null;
+/* one card per piece: a family of colours or sizes ('var') shows one of them on the field and in the grid, the others are
+   swatches on its page. The one shown: the one a collection's lead names, else the first with a price, else the first */
+const VARLEAD = {};
+for (const [k, f] of Object.entries(FAMS)) if (f.kind === 'var') {
+  const ids = FAM[k].filter(s => !P[s].hide); if (ids.length < 2) continue;
+  const led = ids.find(s => (C[P[s].col]?.lead || []).includes(s)) || ids.find(s => P[s].price != null) || ids[0];
+  ids.forEach(s => VARLEAD[s] = led);
+}
+const varCount = p => FAM[p.fam]?.filter(s => !P[s].hide).length || 1;
+const varWord = p => { const lb = (FAMS[p.fam]?.lb || '').toLowerCase(); return /taille/.test(lb) && !/couleur/.test(lb) ? 'tailles' : /couleur/.test(lb) ? 'couleurs' : /finition/.test(lb) ? 'finitions' : /parfum/.test(lb) ? 'parfums' : 'modèles'; };
+const CARD = SHOWN.filter(p => p.col !== 'baobab' && (!VARLEAD[p.slug] || VARLEAD[p.slug] === p.slug));
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const phone = () => innerWidth <= 760;
@@ -79,8 +92,8 @@ rollAll();
 const ORDER = (() => {   // a fresh shuffle on every visit, every collection spread evenly through the whole field
   // (dealing them like cards left the tail all candles once the small collections ran out: Baobab is a third of the pieces)
   const shuffle = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
-  const keyed = VH.collections.flatMap(c => {
-    const l = shuffle(SHOWN.filter(p => p.col === c.id).map(p => p.slug));
+  const keyed = COLS.flatMap(c => {
+    const l = shuffle(CARD.filter(p => p.col === c.id).map(p => p.slug));
     return l.map((s, k) => [s, (k + .15 + Math.random() * .7) / l.length]);   // k-th of n sits near k/n of the field, jittered
   });
   return keyed.sort((a, b) => a[1] - b[1]).map(e => e[0]);
@@ -487,10 +500,12 @@ function renderInfo(p) {   // the band: the price and two ways to buy. Under the
   $$('.add', ctas).forEach(b => { b.onclick = () => { addToCart(open?.slug || p.slug, 1); flyToBag(); }; });
   // « commander »: the cash-on-delivery form when the site has one, otherwise the piece goes into the selection and the selection opens
   $$('.buy-now', ctas).forEach(b => { b.onclick = () => { const s = open?.slug || p.slug; if (typeof window.VHbuyNow === 'function') window.VHbuyNow(s); else { addToCart(s, 1); $('#bagBtn').click(); } }; });
-  fKicker.textContent = C[p.col].name; fKicker.href = '#/c/' + p.col;
+  const bb = p.col === 'baobab';
+  fKicker.textContent = bb ? 'Baobab Collection' : C[p.col].name; fKicker.href = bb ? '#/baobab' : '#/c/' + p.col;
   fKicker.onclick = e => {   // closing steps back in history first; the filter waits for that step or Back would erase it
     e.preventDefault(); const pushed = open?.pushed; closeFocus();
-    if (pushed) addEventListener('popstate', () => openCollection(p.col), { once: true }); else openCollection(p.col);
+    const go = () => bb ? setTimeout(() => window.VHopen?.('baobab', p.slug), 120) : openCollection(p.col);
+    if (pushed) addEventListener('popstate', go, { once: true }); else go();
   };
   prepReveal();
   if (open?.ready) requestAnimationFrame(checkReveal);   // another colour while the sheet is open: what is already in view comes back at once
@@ -657,14 +672,16 @@ function renderMaison() {
 /* ───────── grid view: a page of collection cards, each a row of its pieces ───────── */
 const gGrid = $('#gGrid');
 // a collection card opens on its strongest pieces (c.lead, chosen by eye), then the rest in catalogue order
-const leadOrder = c => { const l = c.lead || [], ps = SHOWN.filter(p => p.col === c.id); return [...l.map(s => P[s]).filter(p => p && !p.hide && p.col === c.id), ...ps.filter(p => !l.includes(p.slug))]; };
-gGrid.innerHTML = VH.collections.map(c => { const ps = leadOrder(c);
+const leadOrder = c => { const ps = CARD.filter(p => p.col === c.id), l = [...new Set((c.lead || []).map(s => VARLEAD[s] || s))]; return [...l.map(s => P[s]).filter(p => p && ps.includes(p)), ...ps.filter(p => !l.includes(p.slug))]; };
+gGrid.innerHTML = COLS.map(c => { const ps = leadOrder(c);
   return `<div class="g-item"><div class="card" data-col="${c.id}" role="group" aria-label="${c.name}"><div class="track">${ps.map((p, i) => `<div class="sl" data-s="${p.slug}"><img alt="${p.name}" ${i < 2 ? 'src' : 'data-src'}="${F[p.slug].src}" draggable="false"></div>`).join('')}</div>
     <button class="go" data-col="${c.id}"><span class="t" data-label="voir"></span><span class="ic" aria-hidden="true">→</span></button><span class="bar5"><i></i></span><span class="more">Glissez pour voir</span></div>
     <div class="g-info"><b>${c.name}</b><span>${ps.length} pièces</span></div></div>`; }).join('');
-{ const last = VH.collections[VH.collections.length - 1];   // a lone last card gets the rest of its row as a note
-  if (VH.collections.length % 3 === 1 && last.note) gGrid.insertAdjacentHTML('beforeend', `<aside class="g-note"><p class="k">${last.universe}</p><h2>${last.name}</h2><p>${last.note}</p><a class="lk" href="#/c/${last.id}">voir les ${SHOWN.filter(p => p.col === last.id).length} pièces <span aria-hidden="true">→</span></a></aside>`); }
-{ const n = VH.collections.length, W = ['', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix', 'Onze', 'Douze', 'Treize', 'Quatorze', 'Quinze', 'Seize', 'Dix-sept', 'Dix-huit', 'Dix-neuf', 'Vingt'];
+{ const last = COLS[COLS.length - 1];   // a lone last card gets the rest of its row as a note
+  if (COLS.length % 3 === 1 && last.note) gGrid.insertAdjacentHTML('beforeend', `<aside class="g-note"><p class="k">${last.universe}</p><h2>${last.name}</h2><p>${last.note}</p><a class="lk" href="#/c/${last.id}">voir les ${SHOWN.filter(p => p.col === last.id).length} pièces <span aria-hidden="true">→</span></a></aside>`); }
+gGrid.insertAdjacentHTML('beforeend', `<a class="g-baobab" href="#/baobab"><img src="img/baobab/wall.webp" alt="" loading="lazy" draggable="false"><span class="gb-tx"><span class="k">Distributeur exclusif · Nord du Maroc</span><b>Baobab Collection</b><span class="gb-l">Bougies et diffuseurs, sur le mur du showroom</span><span class="lk">voir le mur Baobab <span aria-hidden="true">→</span></span></span></a>`);
+$('.g-baobab', gGrid).onclick = e => { e.preventDefault(); window.VHopen?.('baobab'); };
+{ const n = COLS.length, W = ['', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix', 'Onze', 'Douze', 'Treize', 'Quatorze', 'Quinze', 'Seize', 'Dix-sept', 'Dix-huit', 'Dix-neuf', 'Vingt'];
   const nc = $('.g-nc'); if (nc) nc.textContent = W[n] || String(n); }   // the count in the boutique's opening line follows the data
 rollAll(gGrid);
 $$('.card', gGrid).forEach(c => { const wake = () => $$('img[data-src]', c).forEach(i => { i.src = i.dataset.src; delete i.dataset.src; });
@@ -700,14 +717,25 @@ function showCol(id, { y = 0, enter = true } = {}) {
   colId = id; const ps = leadOrder(c);
   gCol.innerHTML = `<a class="g-back" href="#/boutique"><span aria-hidden="true">←</span> Toutes les collections</a>
     <i class="g-pin" aria-hidden="true"></i><header class="g-ch"><h1 class="g-h"><span class="ln"><span>${c.name}</span></span></h1><p class="g-n">${ps.length} pièces</p></header>
-    ${c.note ? `<p class="g-p">${c.note}</p>` : '<div class="g-sp"></div>'}
-    <div class="pgrid">${ps.map(p => `<a class="pt" href="#/p/${p.slug}" data-s="${p.slug}"><span class="ph"><img alt="" src="${F[p.slug].src}" loading="lazy" draggable="false">${(p.views || []).filter(v => F[v.tag]).slice(0, 1).map(v => `<img class="v2" alt="" src="${F[v.tag].src}" data-v="${v.tag}" loading="lazy" draggable="false">`).join('')}</span><span class="pi"><span class="nm">${p.name}</span><span class="pr">${money(p.price)}</span></span></a>`).join('')}</div>`;
+    ${c.note ? `<p class="g-p">${c.note}</p>` : '<div class="g-sp"></div>'}${brandChips(ps)}
+    <div class="pgrid">${ps.map(p => `<a class="pt" href="#/p/${p.slug}" data-s="${p.slug}" data-b="${p.brand || ''}"><span class="ph"><img alt="" src="${F[p.slug].src}" loading="lazy" draggable="false">${(p.views || []).filter(v => F[v.tag]).slice(0, 1).map(v => `<img class="v2" alt="" src="${F[v.tag].src}" data-v="${v.tag}" loading="lazy" draggable="false">`).join('')}</span><span class="pi"><span class="nm">${p.name}</span><span class="pr">${money(p.price)}</span>${VARLEAD[p.slug] ? `<span class="vc">${varCount(p)} ${varWord(p)}</span>` : ''}</span></a>`).join('')}</div>`;
   $$('.pt img', gCol).forEach(im => place(im, im.dataset.v || im.closest('.pt').dataset.s, .66));   // a piece with another view shows it on hover
   $$('.pt', gCol).forEach((a, k) => { a._k = k; a.onclick = e => { e.preventDefault(); openFromCol(a.dataset.s); };
     if (enter && !RM) { gsap.set(a, { opacity: 0 }); gio2.observe(a); } });
   $('.g-back', gCol).onclick = e => { e.preventDefault(); hideCol(); syncHash(); scrollTo(0, 0); };
+  $$('.g-brands [data-b]', gCol).forEach(b => b.onclick = () => {   // the only sub-filter the shop keeps: its brands
+    const on = b.getAttribute('aria-pressed') !== 'true' && b.dataset.b ? b.dataset.b : '';
+    $$('.g-brands [data-b]', gCol).forEach(x => x.setAttribute('aria-pressed', x.dataset.b === on));
+    $$('.pt', gCol).forEach(a => { a.hidden = !!on && a.dataset.b !== on; });
+    $('.g-n', gCol).textContent = (on ? $$('.pt', gCol).filter(a => !a.hidden).length : ps.length) + ' pièces';
+  });
   body.classList.add('cpage'); $('#gridPage').setAttribute('aria-hidden', 'false'); scrollTo(0, y); syncHash(); titleSync(); hdrSync(true);
   if (enter && !RM) { gsap.from($('.g-ch .ln>span', gCol), { yPercent: 110, duration: 1, ease: 'power4.out' }); gsap.from($$('.g-back, .g-n, .g-p', gCol), { opacity: 0, y: 14, duration: .8, delay: .25, ease: 'power3.out', stagger: .08 }); }
+}
+function brandChips(ps) {   // a collection that carries brands lists them; the house's own pieces stay under « tout »
+  const n = b => ps.filter(p => p.brand === b).length;
+  const bs = [...new Set(ps.map(p => p.brand).filter(Boolean))].sort((a, b) => n(b) - n(a));
+  return bs.length ? `<div class="g-brands" role="group" aria-label="Marques"><button class="pill light" data-b="" aria-pressed="true">tout</button>${bs.map(b => `<button class="pill light" data-b="${b}" aria-pressed="false">${b} <b>${n(b)}</b></button>`).join('')}</div>` : '';
 }
 function hideCol() { if (!colId) return; colId = null; hdrSync(); body.classList.remove('cpage'); $$('.pt', gCol).forEach(a => gio2.unobserve(a)); gCol.textContent = ''; titleSync(); }
 /* on the boutique and on a collection's page the header steps away once you scroll; the title stays pinned at the top and shrinks, the cards slide under it */
@@ -776,7 +804,7 @@ $('#viewBtn').onclick = () => { if (isGrid && colId) { const id = colId; setGrid
 /* ───────── filter: the field re-flows with Flip ───────── */
 const fp = $('#filterPills');
 fp.innerHTML = `<button class="pill light x" data-close aria-label="Fermer les filtres"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
-  <button class="pill light" data-f="" aria-pressed="true">tout <b>+</b></button>` + VH.collections.map(c => `<button class="pill light" data-f="${c.id}" aria-pressed="false">${c.name.toLowerCase()} <b>+</b></button>`).join('');
+  <button class="pill light" data-f="" aria-pressed="true">tout <b>+</b></button>` + COLS.map(c => `<button class="pill light" data-f="${c.id}" aria-pressed="false">${c.name.toLowerCase()} <b>+</b></button>`).join('');
 $$('[data-f]', fp).forEach(b => b.onclick = () => setFilter(b.dataset.f || null));
 function setFilter(id, { quick = false } = {}) {
   if (id === filter) return;
@@ -841,24 +869,90 @@ $('.brand').addEventListener('click', e => { e.preventDefault(); if (open) close
 /* ───────── selection (cart) ───────── */
 let cart = [];
 try { const m = {}; for (const l of JSON.parse(localStorage.getItem('vh2cart') || '[]')) { const q = Math.floor(+l?.q); if (l && P[l.slug] && q > 0) m[l.slug] = Math.min(99, (m[l.slug] || 0) + q); } cart = Object.entries(m).map(([slug, q]) => ({ slug, q })); } catch (e) { cart = []; }
-let zone = 'tanger';
 const saveCart = () => { try { localStorage.setItem('vh2cart', JSON.stringify(cart)); } catch (e) { } };
 function addToCart(slug, q) { const l = cart.find(x => x.slug === slug); if (l) l.q = Math.min(99, l.q + q); else cart.push({ slug, q }); saveCart(); renderCart(); toast(`${P[slug].name} · ajouté à votre sélection`); dispatchEvent(new CustomEvent('vh:add', { detail: { slug, q } })); }
-function renderCart() {
+function renderCart() {   // two steps in one drawer: the pieces, then where to deliver (cash on delivery); a third says it went through
   $('#bagCount').textContent = cart.reduce((a, l) => a + l.q, 0);
-  const cb = $('#cartBody'), foot = $('#cartFoot');
-  if (!cart.length) { cb.innerHTML = '<p class="empty">Votre sélection est vide.</p>'; foot.innerHTML = ''; return; }
+  const cb = $('#cartBody'), foot = $('#cartFoot'), cart_ = $('#cart');
+  $('.cart-head h3', cart_).textContent = step === 'form' ? 'Livraison' : step === 'done' ? (lastOrder?.sent ? 'Merci' : 'Votre commande') : 'Votre sélection';
+  cart_.dataset.step = step;
+  if (step === 'done') return renderDone(cb, foot);
+  if (!cart.length) { step = 'list'; cart_.dataset.step = 'list'; $('.cart-head h3', cart_).textContent = 'Votre sélection'; cb.innerHTML = '<p class="empty">Votre sélection est vide.</p>'; foot.innerHTML = ''; return; }
+  const sub = cart.reduce((a, l) => a + (P[l.slug].price || 0) * l.q, 0), ask = cart.some(l => P[l.slug].price == null), ship = shipOf(), n = cart.reduce((a, l) => a + l.q, 0);
+  const totals = `<div class="tot"><span>Sous-total · ${n} pièce${n > 1 ? 's' : ''}</span><span>${money(sub)}${ask ? ' + sur demande' : ''}</span></div><div class="tot"><span>Livraison${step === 'form' ? ' · ' + (zoneOf() === 'tanger' ? 'Tanger' : 'Maroc') : ''}</span><span>${money(ship)}</span></div>
+    <div class="tot big"><span>Total</span><span>${ask ? (sub ? money(sub + ship) + ' + sur demande' : 'Confirmé par téléphone') : money(sub + ship)}</span></div>`;
+  if (step === 'form') {
+    const d = details;
+    cb.innerHTML = `<form class="cod" id="codForm" novalidate>
+      <p class="cod-k">Paiement à la livraison · rien à régler en ligne</p>
+      <label class="fld"><span>Nom et prénom</span><input name="name" autocomplete="name" required value="${esc(d.name)}"></label>
+      <label class="fld"><span>Téléphone</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="06 00 00 00 00" required value="${esc(d.phone)}"></label>
+      <label class="fld"><span>Ville</span><input name="city" autocomplete="address-level2" list="codCities" required value="${esc(d.city)}"><datalist id="codCities">${CITIES.map(c => `<option value="${c}">`).join('')}</datalist></label>
+      <label class="fld"><span>Adresse</span><textarea name="address" rows="2" autocomplete="street-address" placeholder="Rue, numéro, quartier, étage" required>${esc(d.address)}</textarea></label>
+      <label class="fld"><span>Note pour la livraison <i>facultatif</i></span><textarea name="note" rows="2" placeholder="Un repère, un créneau, un mot pour la carte cadeau">${esc(d.note)}</textarea></label>
+      <div class="cod-sum">${cart.map(l => `<span><b>${l.q} ×</b> ${P[l.slug].name}</span>`).join('')}</div>
+    </form>`;
+    foot.innerHTML = `${totals}<button class="sb dark" id="orderBtn" type="submit" form="codForm"><span class="t" data-label="confirmer la commande"></span><span class="ic" aria-hidden="true">→</span></button>
+      <button class="cod-back" id="codBack" type="button">← revenir à la sélection</button>`;
+    rollAll(foot);
+    const f = $('#codForm');
+    f.oninput = () => { const fd = new FormData(f); for (const k of FIELDS) details[k] = String(fd.get(k) || ''); saveDetails(); f.querySelectorAll('.bad').forEach(x => { if (valid(x.querySelector('input,textarea'))) x.classList.remove('bad'); }); const z = zoneOf(); if (z !== f._z) { f._z = z; $$('.tot', foot).forEach(x => x.remove()); foot.insertAdjacentHTML('afterbegin', totalsOnly()); } };
+    f._z = zoneOf();
+    f.onsubmit = e => { e.preventDefault(); submitOrder(f); };
+    $('#codBack').onclick = () => { step = 'list'; renderCart(); };
+    return;
+  }
   cb.innerHTML = cart.map(l => { const p = P[l.slug]; return `<div class="line"><img src="${F[l.slug].src}" alt=""><div><b>${p.name}</b><small>${p.sub}</small><div class="q"><button data-s="${l.slug}" data-d="-1" aria-label="Retirer un">−</button><span>${l.q}</span><button data-s="${l.slug}" data-d="1" aria-label="Ajouter un">+</button></div></div><span>${money(p.price == null ? null : p.price * l.q)}</span></div>`; }).join('');
-  const sub = cart.reduce((a, l) => a + (P[l.slug].price || 0) * l.q, 0), ask = cart.some(l => P[l.slug].price == null), ship = zone === 'tanger' ? 20 : 35;
-  foot.innerHTML = `<div class="seg"><button data-z="tanger" class="${zone === 'tanger' ? 'on' : ''}">Tanger · 20 MAD</button><button data-z="maroc" class="${zone === 'maroc' ? 'on' : ''}">Autres villes · 35 MAD</button></div>
-    <div class="tot"><span>Sous-total</span><span>${money(sub)}${ask ? ' + prix sur demande' : ''}</span></div><div class="tot"><span>Livraison</span><span>${money(ship)}</span></div>
-    <div class="tot big"><span>Total</span><span>${ask ? 'Confirmé sur WhatsApp' : money(sub + ship)}</span></div><button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison"></span><span class="ic" aria-hidden="true">→</span></button>`;
+  foot.innerHTML = `${totals}<button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison"></span><span class="ic" aria-hidden="true">→</span></button>
+    <p class="cod-note">Livraison à Tanger 20 MAD, partout au Maroc 35 MAD · emballage cadeau offert</p>`;
   rollAll(foot);
   $$('[data-d]', cb).forEach(b => b.onclick = () => { const l = cart.find(x => x.slug === b.dataset.s); l.q = Math.min(99, l.q + +b.dataset.d); if (l.q <= 0) cart = cart.filter(x => x !== l); saveCart(); renderCart(); });
-  $$('.seg [data-z]', foot).forEach(b => b.onclick = () => { zone = b.dataset.z; renderCart(); });
-  $('#orderBtn').onclick = () => toast('Démo : la commande serait envoyée au showroom Vogue Home.');
+  $('#orderBtn').onclick = () => { step = 'form'; renderCart(); setTimeout(() => $('#codForm [name=name]')?.focus({ preventScroll: true }), 80); };
 }
-function toggleCart(o) { body.classList.toggle('cart-open', o); $('#cart').inert = !o; if (o) { closeGroups(); hideCursor(); setTimeout(() => $('#cartClose').focus(), 60); } else $('#bagBtn').focus({ preventScroll: true }); }
+/* cash on delivery: the customer's details stay on their device for next time; the order goes to ORDER_URL once the shop's
+   dashboard is connected (planned with the price list). Until then nothing leaves the browser and the last step says so. */
+const ORDER_URL = '';
+const FIELDS = ['name', 'phone', 'city', 'address', 'note'];
+const CITIES = ['Tanger', 'Tétouan', 'Martil', 'M’diq', 'Fnideq', 'Asilah', 'Larache', 'Ksar El Kébir', 'Chefchaouen', 'Al Hoceïma', 'Nador', 'Oujda', 'Fès', 'Meknès', 'Rabat', 'Salé', 'Témara', 'Kénitra', 'Casablanca', 'Mohammédia', 'El Jadida', 'Settat', 'Marrakech', 'Agadir', 'Essaouira', 'Safi', 'Béni Mellal', 'Ifrane', 'Ouarzazate', 'Laâyoune', 'Dakhla'];
+let step = 'list', lastOrder = null, details = {};
+try { details = JSON.parse(localStorage.getItem('vh2details') || '{}') || {}; } catch (e) { details = {}; }
+FIELDS.forEach(k => { if (typeof details[k] !== 'string') details[k] = ''; });
+const saveDetails = () => { try { localStorage.setItem('vh2details', JSON.stringify({ ...details, note: '' })); } catch (e) { } };
+const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+const zoneOf = () => { const c = fold(details.city); return !c || c === 'tanger' || c === 'tangier' || c === 'tanja' ? 'tanger' : 'maroc'; };
+const shipOf = () => zoneOf() === 'tanger' ? 20 : 35;
+function totalsOnly() { const sub = cart.reduce((a, l) => a + (P[l.slug].price || 0) * l.q, 0), ask = cart.some(l => P[l.slug].price == null), ship = shipOf(), n = cart.reduce((a, l) => a + l.q, 0);
+  return `<div class="tot"><span>Sous-total · ${n} pièce${n > 1 ? 's' : ''}</span><span>${money(sub)}${ask ? ' + sur demande' : ''}</span></div><div class="tot"><span>Livraison · ${zoneOf() === 'tanger' ? 'Tanger' : 'Maroc'}</span><span>${money(ship)}</span></div>
+    <div class="tot big"><span>Total</span><span>${ask ? (sub ? money(sub + ship) + ' + sur demande' : 'Confirmé par téléphone') : money(sub + ship)}</span></div>`; }
+const phoneOk = v => { const d = String(v).replace(/[^\d+]/g, '').replace(/^\+?212/, '0').replace(/^00212/, '0'); return /^0[5-7]\d{8}$/.test(d); };
+function valid(el) { const v = el.value.trim(); if (el.name === 'note') return true; if (el.name === 'phone') return phoneOk(v); return v.length >= (el.name === 'address' ? 6 : 2); }
+function submitOrder(f) {
+  const bad = $$('input,textarea', f).filter(el => !valid(el));
+  $$('.fld', f).forEach(x => x.classList.toggle('bad', bad.includes(x.querySelector('input,textarea'))));
+  if (bad.length) { bad[0].focus(); toast(bad[0].name === 'phone' ? 'Un numéro marocain à 10 chiffres, s’il vous plaît' : 'Il manque une information pour la livraison'); return; }
+  const sub = cart.reduce((a, l) => a + (P[l.slug].price || 0) * l.q, 0);
+  const order = { ref: 'VH-' + Date.now().toString(36).toUpperCase().slice(-6), at: new Date().toISOString(), customer: Object.fromEntries(FIELDS.map(k => [k, details[k].trim()])), zone: zoneOf(), shipping: shipOf(),
+    lines: cart.map(l => ({ slug: l.slug, name: P[l.slug].name, ref: P[l.slug].ref || null, q: l.q, price: P[l.slug].price })), subtotal: sub, askPrice: cart.some(l => P[l.slug].price == null) };
+  const finish = sent => { lastOrder = { ...order, sent }; if (sent) { cart = []; saveCart(); } step = 'done'; renderCart(); dispatchEvent(new CustomEvent('vh:order', { detail: lastOrder })); };
+  if (!ORDER_URL) return finish(false);
+  const btn = $('#orderBtn'); btn.disabled = true; btn.classList.add('busy');
+  fetch(ORDER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) })
+    .then(r => { if (!r.ok) throw new Error(r.status); finish(true); })
+    .catch(() => { btn.disabled = false; btn.classList.remove('busy'); toast('La commande n’est pas partie. Réessayez, ou appelez le 06 61 50 74 62.'); });
+}
+function renderDone(cb, foot) {
+  const o = lastOrder;
+  cb.innerHTML = o?.sent
+    ? `<div class="cod-done"><p class="cod-k">Commande ${o.ref}</p><h4>Merci, ${esc(o.customer.name.split(' ')[0])}.</h4><p>Le showroom vous appelle au ${esc(o.customer.phone)} pour confirmer la livraison à ${esc(o.customer.city)}. Vous réglez à la livraison, en espèces.</p></div>`
+    : `<div class="cod-done"><p class="cod-k">Bientôt en ligne</p><h4>La commande en ligne ouvre très bientôt.</h4><p>Votre sélection et vos coordonnées sont gardées sur cet appareil. Pour commander dès aujourd’hui, appelez le showroom au <a href="tel:+212661507462">06 61 50 74 62</a> ou passez avenue Youssef Ibn Tachfine, à Tanger.</p></div>`;
+  foot.innerHTML = `<button class="sb light" id="codAgain"><span class="t" data-label="${o?.sent ? 'continuer la visite' : 'revenir à la sélection'}"></span><span class="ic" aria-hidden="true">→</span></button>`;
+  rollAll(foot);
+  $('#codAgain').onclick = () => { step = 'list'; if (o?.sent) toggleCart(false); renderCart(); };
+}
+window.VHbuyNow = slug => { if (P[slug] && !cart.some(l => l.slug === slug)) { cart.push({ slug, q: 1 }); saveCart(); dispatchEvent(new CustomEvent('vh:add', { detail: { slug, q: 1 } })); }
+  step = cart.length ? 'form' : 'list'; renderCart(); toggleCart(true); setTimeout(() => $('#codForm [name=name]')?.focus({ preventScroll: true }), 420); };
+function toggleCart(o) { body.classList.toggle('cart-open', o); $('#cart').inert = !o; if (o) { closeGroups(); hideCursor(); setTimeout(() => (step === 'form' ? $('#codForm [name=name]') : $('#cartClose'))?.focus(), 60); } else { if (step === 'done') { step = 'list'; renderCart(); } $('#bagBtn').focus({ preventScroll: true }); } }
 $('#cart').inert = true;
 $('#bagBtn').onclick = () => toggleCart(true); $('#cartClose').onclick = () => toggleCart(false); $('#cartScrim').onclick = () => toggleCart(false);
 function flyToBag() {
@@ -882,7 +976,7 @@ addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => {
 }, 150); });
 
 /* ───────── a small handle for extras.js (the showroom clock, sound, the table, the gift finder) ───────── */
-window.VHapp = { P, C, F, money, place, addToCart, toast, focusOn, closeGroups, hideCursor, closeFocus, setGrid, rollAll,
+window.VHapp = { P, C, F, money, place, addToCart, toast, focusOn, VARLEAD, varCount, varWord, closeGroups, hideCursor, closeFocus, setGrid, rollAll,
   get open() { return open; }, get isGrid() { return isGrid; },
   openMaison() { closeGroups(); if (isGrid) setGrid(false, { quick: true }); openPanel({ title: 'La maison', maison: true }); } };
 dispatchEvent(new Event('vh:ready'));

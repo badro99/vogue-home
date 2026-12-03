@@ -20,13 +20,32 @@ const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
   const ps = Object.values(A.P).filter(p => p.wall);
   const byWall = {}; ps.forEach(p => (byWall[p.wall] = byWall[p.wall] || []).push(p));
   el.insertAdjacentHTML('beforeend', `<div class="bb">
-    <header class="bb-h"><p class="k">Baobab Collection</p><h2 class="q">Le mur Baobab</h2>
+    <header class="bb-h"><p class="k">Baobab Collection · distributeur exclusif dans le Nord du Maroc</p><h2 class="q">Le mur Baobab</h2>
       <p class="bb-l">Trois arches, douze étagères. Choisissez la vôtre.</p></header>
     <div class="bb-scroll"><div class="bb-wall"></div></div>
     <div class="bb-pager" aria-hidden="true"><i></i><i></i><i></i></div>
     <p class="bb-cap" aria-live="polite"><b></b><span></span></p>
     <p class="bb-foot">Bougies et diffuseurs Baobab Collection, à voir au showroom, avenue Youssef Ibn Tachfine, Tanger.</p>
+    <section class="bb-all" aria-label="Toute la collection Baobab">
+      <header class="bb-ah"><h3>Toute la collection</h3><p class="bb-n"></p></header>
+      <div class="bb-kinds" role="group" aria-label="Type"></div>
+      <div class="pgrid bb-grid"></div>
+    </section>
   </div>`);
+  {   // under the wall, every Baobab piece in a grid, sorted by kind: candles, diffusers, the rest
+    const KIND = p => /^Diffuseur/.test(p.name) ? 'diffuseurs' : /^Bougie/.test(p.name) ? 'bougies' : 'autres';
+    const lead = s => (A.VARLEAD || {})[s];   // the sizes of one candle are one card; its page has the others
+    const all = ps.filter(p => !lead(p.slug) || lead(p.slug) === p.slug).sort((a, b) => ['bougies', 'diffuseurs', 'autres'].indexOf(KIND(a)) - ['bougies', 'diffuseurs', 'autres'].indexOf(KIND(b)));
+    const kinds = ['bougies', 'diffuseurs', 'autres'].filter(k => all.some(p => KIND(p) === k));
+    const grid = $('.bb-grid', el), n = $('.bb-n', el), bar = $('.bb-kinds', el);
+    grid.innerHTML = all.map(p => `<a class="pt" href="#/p/${p.slug}" data-s="${p.slug}" data-k="${KIND(p)}"><span class="ph"><img alt="" src="${A.F[p.slug].src}" loading="lazy" draggable="false"></span><span class="pi"><span class="nm">${p.name}</span><span class="pr">${A.money(p.price)}</span>${lead(p.slug) ? `<span class="vc">${A.varCount(p)} ${A.varWord(p)}</span>` : ''}</span></a>`).join('');
+    $$('.pt img', grid).forEach(im => A.place?.(im, im.closest('.pt').dataset.s, .66));
+    bar.innerHTML = `<button class="pill light" data-k="" aria-pressed="true">tout</button>` + kinds.map(k => `<button class="pill light" data-k="${k}" aria-pressed="false">${k} <b>${all.filter(p => KIND(p) === k).length}</b></button>`).join('');
+    const count = () => { n.textContent = $$('.pt', grid).filter(a => !a.hidden).length + ' pièces'; };
+    $$('[data-k]', bar).forEach(b => b.onclick = () => { const k = b.dataset.k; $$('[data-k]', bar).forEach(x => x.setAttribute('aria-pressed', x === b)); $$('.pt', grid).forEach(a => a.hidden = !!k && a.dataset.k !== k); count(); });
+    $$('.pt', grid).forEach(a => a.onclick = e => { e.preventDefault(); close(() => A.focusOn(a.dataset.slug)); });
+    count();
+  }
   const wall = $('.bb-wall', el), scroller = $('.bb-scroll', el), cap = $('.bb-cap', el);
   let ready = null;
 
