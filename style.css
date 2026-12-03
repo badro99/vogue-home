@@ -522,9 +522,16 @@ img.miss{visibility:hidden}
 #fHead .fh-in::after{display:none}
 #stage{z-index:4}
 #fBand.prod::before{display:none}
-#focus{--bt:0px;--slide:min(42vw,calc(100vh - 140px))}
-@media (min-width:761px) and (max-width:1300px){ #focus{--bt:0px;--slide:min(40vw,calc(100vh - 150px))} }
+/* at rest the piece stands just below the name (--bt = the head: top padding + one line of the name + its foot + a breath);
+   scrolling, the stage (z 4) rides up over the pinned head (z 3), so the piece crosses the name only once the page moves */
+#fHead{--pt0:64px}
+#focus{--bt:calc(64px + 100px + 18px + 14px);--slide:min(42vw,calc(100vh - var(--bt) - 96px))}
+@media (min-width:761px) and (max-width:1300px){
+  #fHead{--pt0:72px;--kg:24px}
+  #focus{--bt:calc(72px + 56px + 18px + 14px);--slide:min(40vw,calc(100vh - var(--bt) - 110px))}
+}
 @media (max-width:760px){
+  #fHead{--pt0:88px;--pt1:88px}
   #stage{position:relative;z-index:4}
-  #car{margin-top:-30px}
+  #car{margin-top:8px}
 }
