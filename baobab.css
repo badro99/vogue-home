@@ -107,3 +107,17 @@
   #ov-baobab .bb-all{padding:44px 16px 60px;border-radius:20px 20px 0 0}
   #ov-baobab .bb-ah h3{font-size:34px}
 }
+
+/* the arches alone on the brown: no wall, no floor; each one glows as its LEDs come on */
+#ov-baobab .bb-scroll{width:min(1500px,calc(100% - 40px));background:radial-gradient(55% 50% at 50% 52%,rgba(150,98,48,.28),rgba(150,98,48,0) 72%)}
+#ov-baobab .bb-wall{background:none;box-shadow:none;border-radius:0;overflow:visible}
+#ov-baobab .bb-base{filter:brightness(.5) saturate(.85)}
+#ov-baobab .bb-lit{filter:drop-shadow(0 0 14px rgba(255,214,160,.55)) drop-shadow(0 0 46px rgba(255,186,112,.32))}
+#ov-baobab .bb-sign{gap:1.22cqw}
+#ov-baobab .bb-sign b{font-size:3.2cqw}
+#ov-baobab .bb-sign span{font-size:1.05cqw}
+#ov-baobab .bb-cap{margin-top:8px}
+@media (max-width:860px){
+  #ov-baobab .bb-scroll{width:100%;background:none;padding-block:44px;margin-block:-44px}
+  #ov-baobab .bb-lit{filter:drop-shadow(0 0 10px rgba(255,214,160,.5)) drop-shadow(0 0 28px rgba(255,186,112,.3))}
+}

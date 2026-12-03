@@ -11,7 +11,7 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ARCH = ['Arche de gauche', 'Arche du milieu', 'Arche de droite'];
 const SHELF = ['étagère du haut', 'deuxième étagère', 'troisième étagère', 'étagère du bas'];
 let GEO = null;
-const geo = () => GEO || (GEO = fetch('img/baobab/wall.json?v=4').then(r => r.json()));
+const geo = () => GEO || (GEO = fetch('img/baobab/arches.json?v=1').then(r => r.json()));
 const pct = v => (v * 100).toFixed(3) + '%';
 const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
 
@@ -54,7 +54,7 @@ const where = id => `${ARCH['lmr'.indexOf(id[0])]} · ${SHELF[+id[1] - 1]}`;
     wall.style.setProperty('--ar', G.w / G.h);
     wall.style.setProperty('--pitch', (1 / ((G.arches[1].x0 - G.arches[0].x0) * 1.02)).toFixed(3));   // phone: one arch and its gap per 86vw
     wall.innerHTML = `<img class="bb-base" src="${G.src}" alt="" draggable="false">` +
-      G.arches.map((a, i) => `<img class="bb-lit" data-a="${i}" src="${G.src}" alt="" draggable="false" style="clip-path:inset(0 ${pct(1 - a.x1)} 0 ${pct(a.x0)})">
+      G.arches.map((a, i, A) => `<img class="bb-lit" data-a="${i}" src="${G.src}" alt="" draggable="false" style="clip-path:inset(-120px ${i < 2 ? pct(1 - (a.x1 + A[i + 1].x0) / 2) : '-120px'} -120px ${i ? pct((A[i - 1].x1 + a.x0) / 2) : '-120px'})">
         <span class="bb-snap" style="left:${pct(a.x0)};width:${pct(a.x1 - a.x0)}"></span>`).join('') +
       `<p class="bb-sign" style="left:${pct(G.sign[0])};top:${pct(G.sign[1])}" aria-hidden="true"><b>Baobab</b><span>Collection</span></p>` +
       G.arches.map((a, i) => a.shelves.map((y, j) => {
