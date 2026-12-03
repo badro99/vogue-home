@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://badro99.github.io/vogue-home/sitemap.xml
