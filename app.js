@@ -515,16 +515,17 @@ function renderInfo(p) {   // the band: the price and two ways to buy. Under the
   const blk = (cls, lb, html) => `<section class="${cls} rv"><h3 class="lb">${lb}</h3>${html}</section>`;
   const words = t => t.split(' ').map(w => `<span class="w"><span class="c">${w}</span></span>`).join(' ');
   const fig = (im, cls = 'whole') => `<figure class="${cls}"><img src="${im.src}" alt="" loading="lazy" style="aspect-ratio:${im.w}/${im.h}"><figcaption>${im.label}</figcaption></figure>`;
-  // a set: every piece in its own square, at its share of the biggest one (softened, so a teaspoon beside a plate still reads)
-  const pcs = p.more ? [{ ...p.img, label: p.name, cm: p.cm }, ...p.more] : [], big = Math.max(p.cm, ...pcs.map(m => m.cm || p.cm));
-  const pc = m => { const s = .8 * ((m.cm || p.cm) / big) ** .5, k = Math.max(m.w, m.h), w = s * m.w / k * 100, h = s * m.h / k * 100;
-    return `<figure class="pc"><span class="ph"><img src="${m.src}" alt="" loading="lazy" style="width:${w}%;height:${h}%;left:${(100 - w) / 2}%;top:${(100 - h) / 2}%"></span><figcaption>${m.label}</figcaption></figure>`; };
+  // a set, like Palmer: the other pieces follow the first one down the page, each as large as it, at its own size beside it
+  // (softened like the colours, so a dessert plate under a dinner plate still reads). The visitor scrolls them; nothing snaps
+  const rn = m => { const s = Math.min(.9, .8 * ((m.cm || p.cm) / p.cm) ** .35), k = Math.max(m.w, m.h), w = s * m.w / k * 100, h = s * m.h / k * 100;
+    return `<figure class="rn"><span class="sq"><img src="${m.src}" alt="${m.label}" loading="lazy" draggable="false" style="width:${w}%;height:${h}%;left:${(100 - w) / 2}%;top:${(100 - h) / 2}%"></span><figcaption>${m.label}</figcaption></figure>`; };
   const sibs = famKind(p) === 'with' ? FAM[p.fam].filter(s => s !== p.slug) : [];
   const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.ref ? [['Réf.', p.ref]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="${U.href('baobab', p.slug)}">voir sur le mur Baobab</a>`]] : [])];
   fInfo.innerHTML = `<div class="buy"><p class="pr">${money(p.price)}</p><p class="su">${p.sub}</p></div>`
+    + (p.more?.length ? `<div class="run" aria-label="Dans le coffret">${p.more.map(rn).join('')}</div>` : '')
     + blk('svc', 'Le service', `<dl>${SVC.map(([k, a, b], i) => `<div><dt>${k}</dt><dd>${i === 3 ? `<a class="to-maison" href="${U.href('maison')}">${a}<small>${b}</small></a>` : `${a}<small>${b}</small>`}</dd></div>`).join('')}</dl>`)
     + blk('story', 'La pièce', `<p class="ds">${words(p.desc)}</p>`)
-    + (pcs.length ? blk('set', 'Dans le coffret', `${p.whole ? fig(p.whole) : ''}<div class="pcs">${pcs.map(pc).join('')}</div>`) : '')
+    + (p.more?.length && p.whole ? blk('set', 'Dans le coffret', fig(p.whole)) : '')
     + (p.box ? blk('boxed', 'Livré dans son coffret', fig(p.box)) : '')
     + (rows.length ? blk('spec', 'Détails', `<dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`) : '')
     + (sibs.length ? blk('fam', FAMS[p.fam].lb, `<div class="tg-list">${sibs.map(s => `<button type="button" class="tg-it alt" data-s="${s}"><span class="th"><img alt="" src="${(F[s] || P[s].img).src}" loading="lazy"></span><span class="nm">${P[s].name}</span><span class="pr">${money(P[s].price)}</span></button>`).join('')}</div>`) : '')
@@ -552,7 +553,7 @@ function renderInfo(p) {   // the band: the price and two ways to buy. Under the
     const go = () => bb ? setTimeout(() => window.VHopen?.('baobab', p.slug), 120) : openCollection(p.col);
     if (pushed) addEventListener('popstate', go, { once: true }); else go();
   };
-  prepReveal();
+  prepReveal(); runSync();
   if (open?.ready) requestAnimationFrame(checkReveal);   // another colour while the sheet is open: what is already in view comes back at once
 }
 function prepReveal() {   // every block under the first screen waits, hidden, until it scrolls into view
@@ -575,8 +576,16 @@ function checkReveal() {   // a block rises as it comes in: its hairline draws, 
     const cs = $$('.ds .c', el); if (cs.length) tl.to(cs, { yPercent: 0, duration: 1 * D, ease: 'power4.out', stagger: .012 * D }, .05 * D);
   }
 }
+function runSync() {   // a piece of the set rises and settles as the visitor scrolls it up into the window, only as far as they scroll it
+  const fs = $$('.run .rn', fInfo); if (!fs.length) return;
+  const vh = innerHeight;
+  for (const f of fs) {
+    const r = f.getBoundingClientRect(), t = RM ? 1 : clamp((vh - r.top) / (r.height * .8), 0, 1), e = 1 - (1 - t) ** 3;
+    f.style.setProperty('--t', e.toFixed(3));
+  }
+}
 let fRaf = 0;
-fIn.addEventListener('scroll', () => { if (fRaf) return; fRaf = requestAnimationFrame(() => { fRaf = 0; headSync(); checkReveal(); }); }, { passive: true });
+fIn.addEventListener('scroll', () => { if (fRaf) return; fRaf = requestAnimationFrame(() => { fRaf = 0; headSync(); checkReveal(); runSync(); }); }, { passive: true });
 function ctaHTML(maison) {
   return maison
     ? `<a class="sb dark cta" href="https://wa.me/212661507462" target="_blank" rel="noopener"><span class="t" data-label="nous écrire"></span><span class="ic" aria-hidden="true">→</span></a>`
