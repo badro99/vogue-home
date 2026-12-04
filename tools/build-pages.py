@@ -294,5 +294,19 @@ changed += write(ROOT / 'sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n
                  'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + '\n'.join(entry(p) for p in locs) + '\n</urlset>\n')
 changed += write(ROOT / 'robots.txt', f'User-agent: *\nAllow: /\n\nSitemap: {url("sitemap.xml")}\n')
 
+# pieces.json: the list the store's Kiwi dashboard reads (Boutique en ligne › Relier) to link each piece of the site to its
+# article in the caisse. Paths stay relative to the site root; the dashboard adds the address it was given.
+def piece(p):
+    out = {'slug': p['slug'], 'name': p['name'], 'col': p['col'], 'colName': C.get(p['col'], {}).get('name', p['col']),
+           'sub': p.get('sub', ''), 'price': p.get('price'), 'img': p['img']['src'].split('?')[0]}
+    for k in ('brand', 'ref', 'pack'):
+        if p.get(k):
+            out[k] = p[k]
+    if (ROOT / 'img' / 'f' / f'{p["slug"]}.webp').exists():
+        out['thumb'] = f'img/f/{p["slug"]}.webp'
+    return out
+changed += write(ROOT / 'pieces.json', json.dumps({'site': NAME, 'pieces': [piece(p) for p in SHOWN]}, ensure_ascii=False,
+                                                  separators=(',', ':')) + '\n')
+
 print(f'{len(built)} pages ({sum(1 for k in built if k.startswith("p/"))} pieces, {sum(1 for k in built if k.startswith("c/"))} collections), '
       f'{len(locs)} addresses in sitemap.xml, {changed} files written · {SITE}')
