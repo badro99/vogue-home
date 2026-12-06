@@ -421,7 +421,12 @@ function splitTitle(txt) {
   return $$('.c', fTitle);
 }
 /* the band: the price, then the colour shown and what the piece is, on one quiet line */
-function setCtx(p) { const v = famKind(p) === 'var' && p.alt; ctx.innerHTML = `<span class="pr">${money(p.price)}</span><span class="su">${v ? `<b>${p.alt}</b> · ` : ''}${p.sub}</span>`; }
+/* the showroom answers on WhatsApp: a piece without a price can be asked about, a piece can be sent to someone, and until the
+   shop's order line is connected (ORDER_URL) an order leaves as a WhatsApp message already written */
+const WA_NUM = '212661507462', waTo = t => `https://wa.me/${WA_NUM}?text=${encodeURIComponent(t)}`;
+const pageOf = s => new URL(U.href('p', s), location.href).href;
+const askPrice = p => `<a class="ask" href="${waTo(`Bonjour Vogue Home, quel est le prix de « ${p.name} » ? ${pageOf(p.slug)}`)}" target="_blank" rel="noopener">demander le prix</a>`;
+function setCtx(p) { const v = famKind(p) === 'var' && p.alt; ctx.innerHTML = `<span class="pr">${money(p.price)}${p.price == null ? askPrice(p) : ''}</span><span class="su">${v ? `<b>${p.alt}</b> · ` : ''}${p.sub}</span>`; }
 function fadeSlides() {   // only the piece in the window shows; the next one fades in as it slides up
   if (phone()) return;
   const h = slideH(), y = gsap.getProperty(car, 'y');
@@ -521,11 +526,12 @@ function renderInfo(p) {   // the band: the price and two ways to buy. Under the
     return `<figure class="rn"><span class="sq"><img src="${m.src}" alt="${m.label}" loading="lazy" draggable="false" style="width:${w}%;height:${h}%;left:${(100 - w) / 2}%;top:${(100 - h) / 2}%"></span><figcaption>${m.label}</figcaption></figure>`; };
   const sibs = famKind(p) === 'with' ? FAM[p.fam].filter(s => s !== p.slug) : [];
   const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.ref ? [['Réf.', p.ref]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="${U.href('baobab', p.slug)}">voir sur le mur Baobab</a>`]] : [])];
-  fInfo.innerHTML = `<div class="buy"><p class="pr">${money(p.price)}</p><p class="su">${p.sub}</p></div>`
+  fInfo.innerHTML = `<div class="buy"><p class="pr">${money(p.price)}${p.price == null ? askPrice(p) : ''}</p><p class="su">${p.sub}</p></div>`
     + (p.more?.length ? `<div class="run" aria-label="Dans le coffret">${p.more.map(rn).join('')}</div>` : '')
     + blk('svc', 'Le service', `<dl>${SVC.map(([k, a, b], i) => `<div><dt>${k}</dt><dd>${i === 3 ? `<a class="to-maison" href="${U.href('maison')}">${a}<i class="ar" aria-hidden="true">→</i><small>${b}</small></a>` : `${a}<small>${b}</small>`}</dd></div>`).join('')}</dl>`)
     + blk('story', 'La pièce', `<p class="ds">${words(p.desc)}</p>`
-      + (rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''))
+      + (rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '')
+      + `<p class="asks"><a href="${waTo(`Bonjour Vogue Home, j’ai une question sur « ${p.name} » : ${pageOf(p.slug)}`)}" target="_blank" rel="noopener">Une question sur cette pièce ? Écrivez au showroom</a><button type="button" class="share">Envoyer à un proche</button></p>`)
     + (p.more?.length && p.whole ? blk('set', 'Dans le coffret', fig(p.whole)) : '')
     + (p.box ? blk('boxed', 'Livré dans son coffret', fig(p.box)) : '')
     + (sibs.length ? blk('fam', FAMS[p.fam].lb, `<div class="tg-list">${sibs.map(s => `<button type="button" class="tg-it alt" data-s="${s}"><span class="th"><img alt="" src="${(F[s] || P[s].img).src}" loading="lazy"></span><span class="nm">${P[s].name}</span><span class="pr">${money(P[s].price)}</span></button>`).join('')}</div>`) : '')
@@ -542,6 +548,11 @@ function renderInfo(p) {   // the band: the price and two ways to buy. Under the
   $$('.to-table', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); closeFocus(); setTimeout(() => window.VHopen?.('table', p.table), 120); });
   $$('.to-maison', fInfo).forEach(a => a.onclick = e => { e.preventDefault(); openPanel({ title: 'La maison', maison: true }); });
   $$('.fam .alt', fInfo).forEach(b => b.onclick = () => switchVar(b.dataset.s));
+  $$('.share', fInfo).forEach(b => b.onclick = () => {   // a phone's own share sheet, otherwise WhatsApp with the piece's link
+    const url = pageOf(p.slug), text = `${p.name} · Vogue Home`;
+    if (navigator.share && (phone() || matchMedia('(pointer:coarse)').matches)) navigator.share({ title: text, text, url }).catch(() => { });
+    else window.open(`https://wa.me/?text=${encodeURIComponent(text + '\n' + url)}`, '_blank', 'noopener');
+  });
   rollAll(ctas);
   $$('.add', ctas).forEach(b => { b.onclick = () => { addToCart(open?.slug || p.slug, 1); flyToBag(); }; });
   // « commander »: the cash-on-delivery form when the site has one, otherwise the piece goes into the selection and the selection opens
@@ -942,7 +953,11 @@ function renderCart() {   // two steps in one drawer: the pieces, then where to 
   $('.cart-head h3', cart_).textContent = step === 'form' ? 'Livraison' : step === 'done' ? (lastOrder?.sent ? 'Merci' : 'Votre commande') : 'Votre sélection';
   cart_.dataset.step = step;
   if (step === 'done') return renderDone(cb, foot);
-  if (!cart.length) { step = 'list'; cart_.dataset.step = 'list'; $('.cart-head h3', cart_).textContent = 'Votre sélection'; cb.innerHTML = '<p class="empty">Votre sélection est vide.</p>'; foot.innerHTML = ''; return; }
+  if (!cart.length) { step = 'list'; cart_.dataset.step = 'list'; $('.cart-head h3', cart_).textContent = 'Votre sélection'; cb.innerHTML = `<div class="empty"><p>Votre sélection est vide.</p><span>Commencez par une table du showroom, ou laissez-vous guider pour un cadeau.</span>
+      <div class="em-bt"><button class="sb dark" data-to="table"><span class="t" data-label="dresser une table"></span><span class="ic" aria-hidden="true">→</span></button><button class="sb light" data-to="cadeau"><span class="t" data-label="idées cadeaux"></span><span class="ic" aria-hidden="true">→</span></button></div></div>`;
+    foot.innerHTML = ''; rollAll(cb);
+    $$('[data-to]', cb).forEach(b => b.onclick = () => { toggleCart(false); if (open) closeFocus(); setTimeout(() => window.VHopen?.(b.dataset.to), 320); });
+    return; }
   const sub = cart.reduce((a, l) => a + (P[l.slug].price || 0) * l.q, 0), ask = cart.some(l => P[l.slug].price == null), ship = shipOf(), n = cart.reduce((a, l) => a + l.q, 0);
   const totals = `<div class="tot"><span>Sous-total · ${n} pièce${n > 1 ? 's' : ''}</span><span>${money(sub)}${ask ? ' + sur demande' : ''}</span></div><div class="tot"><span>Livraison${step === 'form' ? ' · ' + (zoneOf() === 'tanger' ? 'Tanger' : 'Maroc') : ''}</span><span>${money(ship)}</span></div>
     <div class="tot big"><span>Total</span><span>${ask ? (sub ? money(sub + ship) + ' + sur demande' : 'Confirmé par téléphone') : money(sub + ship)}</span></div>`;
@@ -957,7 +972,8 @@ function renderCart() {   // two steps in one drawer: the pieces, then where to 
       <label class="fld"><span>Note pour la livraison <i>facultatif</i></span><textarea name="note" rows="2" placeholder="Un repère, un créneau, un mot pour la carte cadeau">${esc(d.note)}</textarea></label>
       <div class="cod-sum">${cart.map(l => `<span><b>${l.q} ×</b> ${P[l.slug].name}</span>`).join('')}</div>
     </form>`;
-    foot.innerHTML = `${totals}<button class="sb dark" id="orderBtn" type="submit" form="codForm"><span class="t" data-label="confirmer la commande"></span><span class="ic" aria-hidden="true">→</span></button>
+    foot.innerHTML = `${totals}<button class="sb dark" id="orderBtn" type="submit" form="codForm"><span class="t" data-label="${ORDER_URL ? 'confirmer la commande' : 'confirmer sur whatsapp'}"></span><span class="ic" aria-hidden="true">→</span></button>
+      ${ORDER_URL ? '' : '<p class="cod-note">Votre commande part au showroom par WhatsApp, déjà écrite : il ne reste qu’à l’envoyer.</p>'}
       <button class="cod-back" id="codBack" type="button">← revenir à la sélection</button>`;
     rollAll(foot);
     const f = $('#codForm');
@@ -967,12 +983,30 @@ function renderCart() {   // two steps in one drawer: the pieces, then where to 
     $('#codBack').onclick = () => { step = 'list'; renderCart(); };
     return;
   }
-  cb.innerHTML = cart.map(l => { const p = P[l.slug]; return `<div class="line"><img src="${F[l.slug].src}" alt=""><div><b>${p.name}</b><small>${p.sub}</small><div class="q"><button data-s="${l.slug}" data-d="-1" aria-label="Retirer un">−</button><span>${l.q}</span><button data-s="${l.slug}" data-d="1" aria-label="Ajouter un">+</button></div></div><span>${money(p.price == null ? null : p.price * l.q)}</span></div>`; }).join('');
+  const al = companions();
+  cb.innerHTML = cart.map(l => { const p = P[l.slug]; return `<div class="line"><img src="${F[l.slug].src}" alt=""><div><b>${p.name}</b><small>${p.sub}</small><div class="q"><button data-s="${l.slug}" data-d="-1" aria-label="Retirer un">−</button><span>${l.q}</span><button data-s="${l.slug}" data-d="1" aria-label="Ajouter un">+</button></div></div><span>${money(p.price == null ? null : p.price * l.q)}</span></div>`; }).join('')
+    + (al.length ? `<div class="also"><p class="k">Pour l’accompagner</p><div class="also-l">${al.map(s => `<button type="button" class="al" data-s="${s}" aria-label="Ajouter ${P[s].name}"><span class="th"><img alt="" src="${F[s].src}"></span><span class="nm">${P[s].name}</span><span class="pr">${money(P[s].price)}</span><span class="pl" aria-hidden="true">+</span></button>`).join('')}</div></div>` : '');
+  $$('.also .th img', cb).forEach(im => place(im, im.closest('.al').dataset.s, .78));
+  $$('.also .al', cb).forEach(b => b.onclick = () => addToCart(b.dataset.s, 1));
   foot.innerHTML = `${totals}<button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison"></span><span class="ic" aria-hidden="true">→</span></button>
     <p class="cod-note">Livraison à Tanger 20 MAD, partout au Maroc 35 MAD · emballage cadeau offert</p>`;
   rollAll(foot);
   $$('[data-d]', cb).forEach(b => b.onclick = () => { const l = cart.find(x => x.slug === b.dataset.s); l.q = Math.min(99, l.q + +b.dataset.d); if (l.q <= 0) cart = cart.filter(x => x !== l); saveCart(); renderCart(); });
   $('#orderBtn').onclick = () => { step = 'form'; renderCart(); setTimeout(() => $('#codForm [name=name]')?.focus({ preventScroll: true }), 80); };
+}
+/* what goes with the selection: the other pieces of a table the showroom dressed with one of them, then the pieces made to go
+   with them (a family « with »), priced ones first; never another colour of a piece already chosen, never what is already in */
+function companions() {
+  const inCart = new Set(cart.map(l => l.slug)), score = new Map();
+  const buyable = s => P[s]?.set && P[P[s].set] ? P[s].set : s;
+  const bump = (s, w) => { s = buyable(s); if (!P[s] || !F[s] || inCart.has(s)) return; score.set(s, (score.get(s) || 0) + w); };
+  for (const { slug } of cart) {
+    const p = P[slug];
+    (window.VHtables || []).filter(t => t.picks.includes(slug) || t.picks.some(x => P[x]?.set === slug)).forEach(t => t.picks.forEach(x => bump(x, 3)));
+    if (famKind(p) === 'with') FAM[p.fam].forEach(x => bump(x, 2));
+  }
+  for (const { slug } of cart) if (famKind(P[slug]) === 'var') FAM[P[slug].fam].forEach(x => score.delete(x));
+  return [...score].map(([s, w]) => [s, w + (P[s].price != null ? .5 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s]) => s);
 }
 /* cash on delivery: the customer's details stay on their device for next time; the order goes to ORDER_URL once the shop's
    dashboard is connected (planned with the price list). Until then nothing leaves the browser and the last step says so. */
@@ -1000,14 +1034,31 @@ function submitOrder(f) {
   const order = { ref: 'VH-' + Date.now().toString(36).toUpperCase().slice(-6), at: new Date().toISOString(), customer: Object.fromEntries(FIELDS.map(k => [k, details[k].trim()])), zone: zoneOf(), shipping: shipOf(),
     lines: cart.map(l => ({ slug: l.slug, name: P[l.slug].name, ref: P[l.slug].ref || null, q: l.q, price: P[l.slug].price })), subtotal: sub, askPrice: cart.some(l => P[l.slug].price == null) };
   const finish = sent => { lastOrder = { ...order, sent }; if (sent) { cart = []; saveCart(); } step = 'done'; renderCart(); dispatchEvent(new CustomEvent('vh:order', { detail: lastOrder })); };
-  if (!ORDER_URL) return finish(false);
+  if (!ORDER_URL) {   // the message opens in WhatsApp; the selection stays until the visitor comes back to it
+    const wa = waTo(orderText(order)); window.open(wa, '_blank', 'noopener');
+    lastOrder = { ...order, sent: false, wa }; step = 'done'; renderCart(); dispatchEvent(new CustomEvent('vh:order', { detail: lastOrder })); return;
+  }
   const btn = $('#orderBtn'); btn.disabled = true; btn.classList.add('busy');
   fetch(ORDER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) })
     .then(r => { if (!r.ok) throw new Error(r.status); finish(true); })
     .catch(() => { btn.disabled = false; btn.classList.remove('busy'); toast('La commande n’est pas partie. Réessayez, ou appelez le 06 61 50 74 62.'); });
 }
+function orderText(o) {
+  const c = o.customer, tot = o.askPrice ? (o.subtotal ? `${money(o.subtotal + o.shipping)} + prix sur demande` : 'à confirmer') : money(o.subtotal + o.shipping);
+  return [`Bonjour Vogue Home, je souhaite commander, paiement à la livraison (réf. ${o.ref}) :`,
+    ...o.lines.map(l => `· ${l.q} × ${l.name}${l.ref ? ` (réf. ${l.ref})` : ''} : ${l.price == null ? 'prix sur demande' : money(l.price * l.q)}`),
+    '', `Livraison ${o.zone === 'tanger' ? 'Tanger' : 'Maroc'} : ${money(o.shipping)}`, `Total : ${tot}`,
+    '', `Nom : ${c.name}`, `Téléphone : ${c.phone}`, `Ville : ${c.city}`, `Adresse : ${c.address}`, ...(c.note ? [`Note : ${c.note}`] : [])].join('\n');
+}
 function renderDone(cb, foot) {
   const o = lastOrder;
+  if (o?.wa) {
+    cb.innerHTML = `<div class="cod-done"><p class="cod-k">Commande ${o.ref}</p><h4>Il reste un geste, ${esc(o.customer.name.split(' ')[0])}.</h4><p>Votre commande s’est ouverte dans WhatsApp, déjà écrite. Appuyez sur envoyer : le showroom vous appelle au ${esc(o.customer.phone)} pour confirmer la livraison à ${esc(o.customer.city)}. Vous réglez à la livraison, en espèces.</p></div>`;
+    foot.innerHTML = `<a class="sb dark" href="${o.wa}" target="_blank" rel="noopener"><span class="t" data-label="ouvrir whatsapp"></span><span class="ic" aria-hidden="true">→</span></a><button class="sb light" id="codAgain"><span class="t" data-label="continuer la visite"></span><span class="ic" aria-hidden="true">→</span></button>`;
+    rollAll(foot);
+    $('#codAgain').onclick = () => { step = 'list'; toggleCart(false); renderCart(); };
+    return;
+  }
   cb.innerHTML = o?.sent
     ? `<div class="cod-done"><p class="cod-k">Commande ${o.ref}</p><h4>Merci, ${esc(o.customer.name.split(' ')[0])}.</h4><p>Le showroom vous appelle au ${esc(o.customer.phone)} pour confirmer la livraison à ${esc(o.customer.city)}. Vous réglez à la livraison, en espèces.</p></div>`
     : `<div class="cod-done"><p class="cod-k">Bientôt en ligne</p><h4>La commande en ligne ouvre très bientôt.</h4><p>Votre sélection et vos coordonnées sont gardées sur cet appareil. Pour commander dès aujourd’hui, appelez le showroom au <a href="tel:+212661507462">06 61 50 74 62</a> ou passez avenue Youssef Ibn Tachfine, à Tanger.</p></div>`;
