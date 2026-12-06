@@ -127,9 +127,12 @@ const ROLE = {
 };
 const MAX = { egg: 1, mat: 1, charger: 1, plate: 1, bowl: 1, dessert: 1, bread: 1, butter: 1, glass: 2, cup: 1, cutlery: 2, spoon: 2, rest: 1, napkin: 1, fold: 1, ring: 1, runner: 1, centre: 9 };
 const LAYER = { mat: 0, runner: 0, napkin: 1, charger: 1, plate: 2, bread: 2, cutlery: 2, spoon: 2, rest: 3, ring: 3, bowl: 3, dessert: 4, butter: 4, glass: 4, cup: 4, egg: 4, centre: 5, fold: 5 };
-// where each role sits at a place setting, in cm: x to the diner's right, y in from the table edge
+// where each role sits at a place setting, in cm: x to the diner's right, y in from the table edge where they sit.
+// As a table is set: forks on the left (on the napkin), knife then spoons on the right, the glass above the knife, bread and bowl up on the left.
+// Cutlery is placed piece by piece in layout(): a fork goes left, a knife right (FORK_X / KNIFE_X), each further one a step out
 const SLOT = { mat: [0, 20], charger: [0, 21], plate: [0, 21], bowl: [-16, 42], egg: [1, 43], dessert: [0, 21], bread: [-19, 39], butter: [-19, 39], glass: [[16, 39], [26, 34]],
-  cup: [31, 37], cutlery: [[22, 21], [28, 21]], spoon: [[-28, 21], [-22, 21]], rest: [22, 36], napkin: [-23, 21], fold: [0, 21], ring: [-23, 21] };
+  cup: [31, 37], cutlery: [0, 21], spoon: [[28, 21], [34, 21]], rest: [22, 36], napkin: [-23, 21], fold: [0, 21], ring: [-23, 21] };
+const FORK_X = -22, KNIFE_X = 22, CUT_STEP = 6;
 const PER_SEAT = r => r !== 'centre' && r !== 'runner';
 const GROUPS = [
   ['Assiettes', ['charger', 'plate', 'bowl', 'dessert', 'bread']],
@@ -282,11 +285,20 @@ function buildTable() {
       const sx = (i + .5) * L / per, seat = [];
       for (const [r, list] of Object.entries(byRole)) {
         if (!PER_SEAT(r)) continue;
+        let forks = 0, knives = 0;
         list.flatMap(layFor).forEach(({ slug: s, f, extra }, j) => {
-          const sl = SLOT[r], many = Array.isArray(sl[0]), last = many ? sl[sl.length - 1] : sl;
-          const [x, y] = !many ? sl : sl[j] || [last[0] + 6 * (j - sl.length + 1), last[1]];   // a third knife or fork steps further out
-          const cx = side ? sx - x : sx + x, cy = side ? W - y : y;
-          const d = pieceEl(s, cx, cy, side ? 180 : 0, LAYER[r], f); if (extra) d.classList.add('x'); seat.push(d);
+          let x, y;
+          if (r === 'cutlery') {   // a ménagère's card is its fork, its knife comes from p.more (extra); a knife sold alone says so in its name
+            const knife = extra || KNIFE.test(A.P[s].name);
+            x = knife ? KNIFE_X + CUT_STEP * knives++ : FORK_X - CUT_STEP * forks++; y = SLOT.cutlery[1];
+          } else {
+            const sl = SLOT[r], many = Array.isArray(sl[0]), last = many ? sl[sl.length - 1] : sl;
+            [x, y] = !many ? sl : sl[j] || [last[0] + CUT_STEP * (j - sl.length + 1), last[1]];   // a third spoon steps further out
+          }
+          // side 0 sits along the top edge looking down the table: its setting is turned to face them, so their right is the screen's left.
+          // side 1 sits along the bottom edge looking up: the pictures stand as shot, their right is the screen's right
+          const cx = side ? sx + x : sx - x, cy = side ? W - y : y;
+          const d = pieceEl(s, cx, cy, side ? 0 : 180, LAYER[r], f); if (extra) d.classList.add('x'); seat.push(d);
         });
       }
       made.push(seat);
