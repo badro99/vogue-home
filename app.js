@@ -523,11 +523,11 @@ function renderInfo(p) {   // the band: the price and two ways to buy. Under the
   const rows = [...(p.size ? [['Taille', p.size]] : []), ...(p.ref ? [['Réf.', p.ref]] : []), ...(p.wall ? [['Au showroom', `<a class="to-wall" href="${U.href('baobab', p.slug)}">voir sur le mur Baobab</a>`]] : [])];
   fInfo.innerHTML = `<div class="buy"><p class="pr">${money(p.price)}</p><p class="su">${p.sub}</p></div>`
     + (p.more?.length ? `<div class="run" aria-label="Dans le coffret">${p.more.map(rn).join('')}</div>` : '')
-    + blk('svc', 'Le service', `<dl>${SVC.map(([k, a, b], i) => `<div><dt>${k}</dt><dd>${i === 3 ? `<a class="to-maison" href="${U.href('maison')}">${a}<small>${b}</small></a>` : `${a}<small>${b}</small>`}</dd></div>`).join('')}</dl>`)
-    + blk('story', 'La pièce', `<p class="ds">${words(p.desc)}</p>`)
+    + blk('svc', 'Le service', `<dl>${SVC.map(([k, a, b], i) => `<div><dt>${k}</dt><dd>${i === 3 ? `<a class="to-maison" href="${U.href('maison')}">${a}<i class="ar" aria-hidden="true">→</i><small>${b}</small></a>` : `${a}<small>${b}</small>`}</dd></div>`).join('')}</dl>`)
+    + blk('story', 'La pièce', `<p class="ds">${words(p.desc)}</p>`
+      + (rows.length ? `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''))
     + (p.more?.length && p.whole ? blk('set', 'Dans le coffret', fig(p.whole)) : '')
     + (p.box ? blk('boxed', 'Livré dans son coffret', fig(p.box)) : '')
-    + (rows.length ? blk('spec', 'Détails', `<dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`) : '')
     + (sibs.length ? blk('fam', FAMS[p.fam].lb, `<div class="tg-list">${sibs.map(s => `<button type="button" class="tg-it alt" data-s="${s}"><span class="th"><img alt="" src="${(F[s] || P[s].img).src}" loading="lazy"></span><span class="nm">${P[s].name}</span><span class="pr">${money(P[s].price)}</span></button>`).join('')}</div>`) : '')
     + together(p);
   $$('.tg-it .th img', fInfo).forEach(im => { const s = im.closest('.tg-it').dataset.s; if (F[s]) place(im, s, .78); else im.classList.add('fit'); });
@@ -560,10 +560,10 @@ function prepReveal() {   // every block under the first screen waits, hidden, u
   if (!open?.ready) gsap.set($('.buy', fInfo), { opacity: 0 });   // on a phone the price fades in with the band, as the sheet opens
   if (RM) return;
   const rv = $$('.rv', fInfo);
-  gsap.set(rv, { opacity: 0, y: 26, '--s': 0 });
+  gsap.set(rv, { opacity: 0, y: 26 });
   gsap.set($$('.ds .c', fInfo), { yPercent: 110 });
 }
-function checkReveal() {   // a block rises as it comes in: its hairline draws, the words of the story climb out of their lines
+function checkReveal() {   // a block rises as it comes in, the words of the story climbing out of their lines
   if (!open || open.maison || !open.ready) return;
   const lim = innerHeight * .9;
   for (const el of $$('.rv:not(.in)', fInfo)) {
@@ -572,7 +572,7 @@ function checkReveal() {   // a block rises as it comes in: its hairline draws, 
     el.classList.add('in');
     if (RM) continue;
     const tl = gsap.timeline();
-    tl.to(el, { opacity: 1, y: 0, duration: .8 * D, ease: 'power3.out' }, 0).to(el, { '--s': 1, duration: 1.1 * D, ease: 'expo.out' }, .1 * D);
+    tl.to(el, { opacity: 1, y: 0, duration: .8 * D, ease: 'power3.out' }, 0);
     const cs = $$('.ds .c', el); if (cs.length) tl.to(cs, { yPercent: 0, duration: 1 * D, ease: 'power4.out', stagger: .012 * D }, .05 * D);
   }
 }
