@@ -203,22 +203,49 @@ function sizeOf(picks, seats) {
   return { L: d.L, W: Math.max(d.W, Math.ceil(2 * reach + band + 8)) };
 }
 
+// the showroom tables, offered first in the tray: the visitor tries one, then takes out what they do not want
+const setPicks = t => [...new Set(t.picks)].filter(s => A.P[s] && A.F[s]);
+const FACE = ['plate', 'glass', 'cutlery', 'centre', 'dessert', 'cup', 'bowl', 'mat', 'napkin'];
+const faceOf = t => { const ps = setPicks(t), out = [];   // four pieces that say the table: its plate, its glass, its cutlery, its centre
+  FACE.forEach(r => { const s = ps.find(x => ROLE[x] === r && !out.includes(x)); if (s && out.length < 4) out.push(s); });
+  ps.forEach(s => { if (out.length < 4 && !out.includes(s)) out.push(s); }); return out; };
+const item = s => `<button type="button" class="tb-it" data-s="${s}"><span class="th"><img alt="" src="${A.F[s].src}"></span><span class="nm">${A.P[s].name}</span><span class="pr"></span><span class="ck" aria-hidden="true"></span></button>`;
+
 function buildTable() {
+  const SETS = TABLES.filter(t => t.picks.every(s => A.P[s]));
   const el = frame('table', 'Dresser la table');
   el.insertAdjacentHTML('beforeend', `
     <header class="tb-h"><p class="k">Composer</p><h2 class="h">Dressez votre table</h2>
       <p class="sub">Chaque pièce posée à sa vraie taille. Choisissez, la table se dresse, le showroom prépare.</p>
       <div class="ctl"><div class="seg seats" role="group" aria-label="Convives">${[2, 4, 6, 8].map(n => `<button type="button" data-n="${n}">${n}</button>`).join('')}<span class="lb">convives</span></div>
-      <div class="seg surf" role="group" aria-label="La table">${SURFACES.map(s => `<button type="button" data-s="${s.id}" title="${s.name}"><i style="background-image:url(${s.img})"></i><span>${s.name}</span></button>`).join('')}</div>
-      <div class="seg sets" role="group" aria-label="Tables du showroom">${TABLES.filter(t => t.picks.every(s => A.P[s])).map(t => `<button type="button" data-t="${t.id}">${t.name}</button>`).join('')}<span class="lb">dressée au showroom</span></div></div>
+      <div class="seg surf" role="group" aria-label="La table">${SURFACES.map(s => `<button type="button" data-s="${s.id}" title="${s.name}"><i style="background-image:url(${s.img})"></i><span>${s.name}</span></button>`).join('')}</div></div>
     </header>
     <div class="tb-stage"><div class="tb-rot"><div class="tb-table"></div></div></div>
-    <aside class="tb-tray" aria-label="Les pièces">${GROUPS.map(([g, roles]) => `<h3>${g}</h3><div class="tb-list">${Object.keys(ROLE).filter(s => roles.includes(ROLE[s]) && A.P[s]).map(s => `<button type="button" class="tb-it" data-s="${s}"><span class="th"><img alt="" src="${A.F[s].src}"></span><span class="nm">${A.P[s].name}</span><span class="pr"></span><span class="ck" aria-hidden="true"></span></button>`).join('')}</div>`).join('')}
-      <button type="button" class="tb-clear">vider la table</button></aside>
+    <aside class="tb-tray" aria-label="Les pièces">
+      <div class="tb-tabs" role="tablist"><button type="button" role="tab" data-m="sets">Les tables</button><button type="button" role="tab" data-m="pieces">Pièce par pièce</button></div>
+      <div class="tb-pane" data-m="sets"><p class="tb-note">Dressées au showroom. Essayez-en une, puis retirez ce que vous ne voulez pas.</p>
+        ${SETS.map(t => `<div class="tb-set" data-t="${t.id}"><button type="button" class="tb-set-hd" aria-expanded="false">
+          <span class="mo">${faceOf(t).map(s => `<span class="th" data-s="${s}"><img alt="" src="${A.F[s].src}"></span>`).join('')}</span>
+          <span class="tx"><span class="nm">${t.name}</span><span class="mt">${t.seats} convives · ${setPicks(t).length} pièces</span></span><span class="st"></span></button>
+          <div class="tb-set-bd"><div class="in"><div class="tb-list">${setPicks(t).map(item).join('')}</div>
+            <p class="tb-set-ft"><button type="button" class="tb-reset">remettre la table entière</button><button type="button" class="tb-more">ajouter d’autres pièces →</button></p></div></div></div>`).join('')}
+      </div>
+      <div class="tb-pane" data-m="pieces" hidden>${GROUPS.map(([g, roles]) => `<h3>${g}</h3><div class="tb-list">${Object.keys(ROLE).filter(s => roles.includes(ROLE[s]) && A.P[s]).map(item).join('')}</div>`).join('')}
+      <button type="button" class="tb-clear">vider la table</button></div></aside>
     <footer class="tb-bar"><p class="sum"><b class="tot"></b><span class="cnt"></span></p>
       <div class="bt"><button type="button" class="sb dark r tb-add"><span class="t" data-label="${innerWidth <= 480 ? 'ajouter' : innerWidth <= 760 ? 'tout ajouter' : 'tout ajouter à la sélection'}"></span><span class="ic" aria-hidden="true">+</span></button><a class="sb light r tb-wa" target="_blank" rel="noopener"><span class="t" data-label="${innerWidth <= 760 ? 'envoyer au showroom' : 'envoyer ma table au showroom'}"></span><span class="ic" aria-hidden="true">→</span></a></div></footer>`);
   A.rollAll(el);
   $$('.tb-it .th img', el).forEach(im => A.place(im, im.closest('.tb-it').dataset.s, .78));
+  $$('.tb-set .mo .th img', el).forEach(im => A.place(im, im.parentNode.dataset.s, .8));
+  const tray = $('.tb-tray', el);
+  let mode = 'sets', openSet = T.from || null;
+  function setMode(m) {   // « Les tables » or « Pièce par pièce »: the tray shows one at a time
+    mode = m;
+    $$('.tb-tabs [data-m]', el).forEach(b => b.setAttribute('aria-selected', b.dataset.m === m));
+    $$('.tb-pane', el).forEach(p => { p.hidden = p.dataset.m !== m; });
+    tray.scrollTop = 0;
+    if (!RM) gsap.fromTo($(`.tb-pane[data-m="${m}"]`, el).children, { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: .45, ease: 'power3.out', stagger: .03 });
+  }
   const table = $('.tb-table', el), stage = $('.tb-stage', el), rot = $('.tb-rot', el);
   let k = 1, vertical = false;
 
@@ -285,7 +312,13 @@ function buildTable() {
   function sync() {
     $$('.seats [data-n]', el).forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === T.seats));
     $$('.surf [data-s]', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.s === T.surface));
-    $$('.sets [data-t]', el).forEach(b => { const t = TABLES.find(x => x.id === b.dataset.t); b.setAttribute('aria-pressed', t.picks.length === T.picks.length && t.picks.every(s => T.picks.includes(s))); });
+    $$('.tb-set', el).forEach(c => {
+      const t = SETS.find(x => x.id === c.dataset.t), on = T.from === t.id, ps = setPicks(t);
+      const out = on ? ps.filter(s => !T.picks.includes(s)).length : 0, extra = on ? T.picks.filter(s => !ps.includes(s)).length : 0;
+      c.classList.toggle('on', on); c.classList.toggle('open', openSet === t.id); c.classList.toggle('edited', on && (out + extra) > 0);
+      $('.tb-set-hd', c).setAttribute('aria-expanded', openSet === t.id);
+      $('.st', c).textContent = !on ? 'essayer' : out ? `${out} retirée${out > 1 ? 's' : ''}` : extra ? 'modifiée' : 'sur la table';
+    });
     $$('.tb-it', el).forEach(b => { const s = b.dataset.s, on = T.picks.includes(s); b.setAttribute('aria-pressed', on); const q = qtyOf(s); $('.pr', b).textContent = q.label ? `${q.label}` : A.money(A.P[s].price); });
     const ls = lines(), tot = ls.reduce((a, l) => a + (l.sum || 0), 0), ask = ls.some(l => l.sum == null);
     const totTxt = ask ? (tot ? A.money(tot) + ' + sur demande' : 'Prix sur demande') : A.money(tot);
@@ -318,15 +351,30 @@ function buildTable() {
   const dress = id => {   // load a table the showroom dressed: its pieces, its seats, its surface
     const t = TABLES.find(x => x.id === id);
     if (!t || !t.picks.every(s => A.P[s])) return false;
-    T = { seats: t.seats, surface: t.surface, picks: t.picks.slice() };
+    T = { seats: t.seats, surface: t.surface, picks: t.picks.slice(), from: t.id };
+    openSet = t.id;
     return true;
   };
-  $$('.sets [data-t]', el).forEach(b => b.onclick = () => { if (dress(b.dataset.t)) layout({ animate: true }); });
-  $('.tb-clear', el).onclick = () => { const all = $$('.tb-pc img', table); T.picks = []; if (RM || !all.length) layout(); else gsap.to(all, { y: -12, opacity: 0, duration: .3, stagger: .008, onComplete: () => layout() }); sync(); };
+  function toTop(c) {   // once the card above has folded, the chosen one rises under the tabs
+    if (tray.scrollHeight <= tray.clientHeight + 2) return;
+    tray.scrollBy({ top: c.getBoundingClientRect().top - tray.getBoundingClientRect().top - $('.tb-tabs', el).offsetHeight - 14, behavior: RM ? 'auto' : 'smooth' });
+  }
+  $$('.tb-tabs [data-m]', el).forEach(b => b.onclick = () => { if (b.dataset.m !== mode) setMode(b.dataset.m); });
+  $$('.tb-set', el).forEach(c => {
+    const id = c.dataset.t;
+    $('.tb-set-hd', c).onclick = () => {   // another table: it is dressed at once and opens on its pieces; the one on the table opens or folds
+      if (T.from !== id) { if (dress(id)) { layout({ animate: true }); setTimeout(() => toTop(c), 520); } }
+      else { openSet = openSet === id ? null : id; sync(); }
+    };
+    $('.tb-reset', c).onclick = () => { if (dress(id)) layout({ animate: true }); };
+    $('.tb-more', c).onclick = () => setMode('pieces');
+  });
+  $('.tb-clear', el).onclick = () => { const all = $$('.tb-pc img', table); T.picks = []; T.from = null; openSet = null; if (RM || !all.length) layout(); else gsap.to(all, { y: -12, opacity: 0, duration: .3, stagger: .008, onComplete: () => layout() }); sync(); };
   $('.tb-add', el).onclick = () => { lines().forEach(l => A.addToCart(l.slug, l.n)); A.toast('Votre table est dans la sélection'); };
   const ro = new ResizeObserver(() => layout()); ro.observe(stage);
   el._enter = arg => {
     if (arg) dress(arg);
+    setMode('sets');
     const words = splitWords($('.h', el));
     if (!RM) { gsap.from(words, { yPercent: 110, duration: .9, ease: 'power4.out', stagger: .05, delay: .45 });
       gsap.from([$('.k', el), $('.sub', el), $('.ctl', el), $('.tb-tray', el), $('.tb-bar', el)], { y: 20, opacity: 0, duration: .7, ease: 'power3.out', stagger: .06, delay: .55 });
