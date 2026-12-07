@@ -272,6 +272,7 @@ body.focus #fClose{pointer-events:auto}
 #maison ul{list-style:none;margin-top:14px;max-width:420px}
 #maison li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--hair);font-size:13px;font-weight:400}
 #maison li.today{color:var(--green);font-weight:500}
+#maison .credit{margin-top:30px}#maison .credit a{display:inline-flex;align-items:center;min-height:44px;font-size:12px;color:#665f53;text-decoration:underline;text-underline-offset:3px}
 
 /* ───────── grid page ───────── */
 #gridPage{position:relative;z-index:2;padding:162px 15px 140px;display:none}

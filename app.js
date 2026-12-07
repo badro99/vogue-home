@@ -738,7 +738,8 @@ function renderMaison() {
     <p>Les grandes maisons européennes y côtoient l’artisanat marocain, le zellige, la chebka, le laiton ciselé, pour une table à la fois d’ici et d’ailleurs.</p>
     <h4>Le showroom</h4><address>Avenue Youssef Ibn Tachfine<br>Résidence Chahbae C · Tanger<br><a href="tel:+212661507462">06 61 50 74 62</a></address>
     <ul>${[1, 2, 3, 4, 5, 6, 0].map(d => `<li class="${d === today ? 'today' : ''}"><span>${days[d]}</span><span>${H[d]}</span></li>`).join('')}</ul>
-    <h4>Service</h4><p>Livraison à Tanger 20 MAD, partout au Maroc 35 MAD. Paiement à la livraison. Emballage cadeau offert, carte écrite à la main.</p>`;
+    <h4>Service</h4><p>Livraison à Tanger 20 MAD, partout au Maroc 35 MAD. Paiement à la livraison. Emballage cadeau offert, carte écrite à la main.</p>
+    <p class="credit"><a href="https://kiwi-os.com/fr/boutique-en-ligne/" target="_blank" rel="noopener">Boutique en ligne et caisse Kiwi</a></p>`;
 }
 
 /* ───────── grid view: a page of collection cards, each a row of its pieces ───────── */
