@@ -617,6 +617,7 @@ const brandEl = $('#nav .brand');
 const brandAway = col => col && phone() ? { autoAlpha: 0, duration: .6 * D, ease: 'power2.out' } : { x: () => innerWidth * (phone() ? 1 : .6), duration: 1.5 * D, ease: expoShift };
 function openPanel({ title, slug = null, maison = false, push = true, col = null }) {
   const wasPushed = open?.pushed;
+  if (body.classList.contains('cart-open')) toggleCart(false, true);
   if (open) closeFocus('swap');
   closeGroups(); hideCursor(); unswell(); drag.disable(); gsap.killTweensOf(sec);
   const p = slug && P[slug];
@@ -1002,14 +1003,31 @@ function renderCart() {   // two steps in one drawer: the pieces, then where to 
     return;
   }
   const al = companions();
-  cb.innerHTML = cart.map(l => { const p = P[l.slug]; return `<div class="line"><img src="${F[l.slug].src}" alt=""><div><b>${p.name}</b><small>${p.sub}</small><div class="q"><button data-s="${l.slug}" data-d="-1" aria-label="Retirer un">−</button><span>${l.q}</span><button data-s="${l.slug}" data-d="1" aria-label="Ajouter un">+</button></div></div><span>${money(p.price == null ? null : p.price * l.q)}</span></div>`; }).join('')
+  cb.innerHTML = cart.map(l => { const p = P[l.slug], one = p.price == null ? null : p.price;
+      return `<div class="line" data-s="${l.slug}"><button type="button" class="ln-im" data-open="${l.slug}" aria-label="Voir ${esc(p.name)}"><img src="${F[l.slug].src}" alt=""></button>
+        <div class="ln-tx"><button type="button" class="ln-nm" data-open="${l.slug}">${p.name}</button><small>${p.sub}</small>
+          <div class="ln-ac"><div class="q" role="group" aria-label="Quantité de ${esc(p.name)}"><button type="button" data-s="${l.slug}" data-d="-1" aria-label="Un de moins"${l.q <= 1 ? ' disabled' : ''}>−</button><span aria-live="polite">${l.q}</span><button type="button" data-s="${l.slug}" data-d="1" aria-label="Un de plus"${l.q >= 99 ? ' disabled' : ''}>+</button></div>
+          <button type="button" class="ln-rm" data-rm="${l.slug}">Retirer</button></div></div>
+        <div class="ln-pr"><span>${money(one == null ? null : one * l.q)}</span>${l.q > 1 && one != null ? `<small>${money(one)} l’unité</small>` : ''}</div></div>`; }).join('')
     + (al.length ? `<div class="also"><p class="k">Pour l’accompagner</p><div class="also-l">${al.map(s => `<button type="button" class="al" data-s="${s}" aria-label="Ajouter ${P[s].name}"><span class="th"><img alt="" src="${F[s].src}"></span><span class="nm">${P[s].name}</span><span class="pr">${money(P[s].price)}</span><span class="pl" aria-hidden="true">+</span></button>`).join('')}</div></div>` : '');
   $$('.also .th img', cb).forEach(im => place(im, im.closest('.al').dataset.s, .78));
   $$('.also .al', cb).forEach(b => b.onclick = () => addToCart(b.dataset.s, 1));
   foot.innerHTML = `${totals}<button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison"></span><span class="ic" aria-hidden="true">→</span></button>
-    <p class="cod-note">Livraison à Tanger 20 MAD, partout au Maroc 35 MAD · emballage cadeau offert</p>`;
+    <p class="cod-note">Livraison à Tanger 20 MAD, partout au Maroc 35 MAD · emballage cadeau offert</p>
+    <button class="cod-back" id="cartGo" type="button">continuer la visite</button>`;
   rollAll(foot);
-  $$('[data-d]', cb).forEach(b => b.onclick = () => { const l = cart.find(x => x.slug === b.dataset.s); l.q = Math.min(99, l.q + +b.dataset.d); if (l.q <= 0) cart = cart.filter(x => x !== l); saveCart(); renderCart(); });
+  $('#cartGo').onclick = () => toggleCart(false);
+  $$('[data-d]', cb).forEach(b => b.onclick = () => { const l = cart.find(x => x.slug === b.dataset.s); if (!l) return; l.q = clamp(l.q + +b.dataset.d, 1, 99); saveCart(); renderCart(); $(`.line[data-s="${l.slug}"] [data-d="${b.dataset.d}"]`, cb)?.focus({ preventScroll: true }); });
+  $$('[data-rm]', cb).forEach(b => b.onclick = () => {   // the line folds away, then the selection is drawn again without it
+    const s = b.dataset.rm, ln = b.closest('.line'), go = () => { cart = cart.filter(x => x.slug !== s); saveCart(); renderCart(); };
+    if (RM) return go();
+    ln.style.overflow = 'hidden'; gsap.to(ln, { height: 0, paddingTop: 0, paddingBottom: 0, opacity: 0, x: 24, duration: .38, ease: 'power2.in', onComplete: go });
+  });
+  $$('[data-open]', cb).forEach(b => b.onclick = () => {   // the piece opens in its own panel: the selection steps aside for it
+    const s = b.dataset.open; toggleCart(false, true);
+    if (body.classList.contains('ov-open') && window.VHcloseOverlay) { window.VHcloseOverlay(); setTimeout(() => focusOn(s), RM ? 0 : 700); }
+    else setTimeout(() => focusOn(s), RM ? 0 : 200);
+  });
   $('#orderBtn').onclick = () => { step = 'form'; renderCart(); setTimeout(() => $('#codForm [name=name]')?.focus({ preventScroll: true }), 80); };
 }
 /* what goes with the selection: the other pieces of a table the showroom dressed with one of them, then the pieces made to go
@@ -1086,9 +1104,10 @@ function renderDone(cb, foot) {
 }
 window.VHbuyNow = slug => { if (P[slug] && !cart.some(l => l.slug === slug)) { cart.push({ slug, q: 1 }); saveCart(); dispatchEvent(new CustomEvent('vh:add', { detail: { slug, q: 1 } })); }
   step = cart.length ? 'form' : 'list'; renderCart(); toggleCart(true); setTimeout(() => $('#codForm [name=name]')?.focus({ preventScroll: true }), 420); };
-function toggleCart(o) { body.classList.toggle('cart-open', o); $('#cart').inert = !o; if (o) { closeGroups(); hideCursor(); setTimeout(() => (step === 'form' ? $('#codForm [name=name]') : $('#cartClose'))?.focus(), 60); } else { if (step === 'done') { step = 'list'; renderCart(); } $('#bagBtn').focus({ preventScroll: true }); } }
+// the selection and a piece's panel never share the screen: opening one closes the other
+function toggleCart(o, quiet) { body.classList.toggle('cart-open', o); $('#cart').inert = !o; if (o) { if (open) closeFocus(); closeGroups(); hideCursor(); setTimeout(() => (step === 'form' ? $('#codForm [name=name]') : $('#cartClose'))?.focus(), 60); } else { if (step === 'done') { step = 'list'; renderCart(); } if (!quiet) $('#bagBtn').focus({ preventScroll: true }); } }
 $('#cart').inert = true;
-$('#bagBtn').onclick = () => toggleCart(true); $('#cartClose').onclick = () => toggleCart(false); $('#cartScrim').onclick = () => toggleCart(false);
+$('#bagBtn').onclick = () => { if (step === 'form') { step = 'list'; renderCart(); } toggleCart(true); };   // Sélection always opens on the pieces, never on the form $('#cartClose').onclick = () => toggleCart(false); $('#cartScrim').onclick = () => toggleCart(false);
 function flyToBag() {
   const im = $$('.slide img', car)[carIdx]; if (!im || RM) return;
   const a = im.getBoundingClientRect(), b = $('#bagBtn b').getBoundingClientRect(), c = im.cloneNode();

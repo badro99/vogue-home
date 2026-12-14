@@ -61,6 +61,7 @@ const home = () => U.href(A.isGrid ? 'boutique' : '');
 function overlays() {
   $$('[data-go="table"],[data-go="cadeau"],[data-go="baobab"]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); A.closeGroups(); openOverlay(b.dataset.go); }));
   window.VHopen = (name, arg) => openOverlay(name, { arg });
+  window.VHcloseOverlay = () => { if (ov) closeOverlay(); };
   addEventListener('keydown', e => { if (ov && e.key === 'Escape') { e.stopImmediatePropagation(); closeOverlay(); } }, true);
   addEventListener('popstate', () => { const m = U.parts(), r = route(m); if (ov && r !== ov.name) { if (r) openOverlay(r, { push: false, arg: routeArg(m) }); else closeOverlay({ fromHistory: true }); } else if (!ov && r) openOverlay(r, { push: false, arg: routeArg(m) }); });   // Back from one overlay to another opens it
 }
