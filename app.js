@@ -137,9 +137,14 @@ const items = ORDER.map(slug => {
 });
 const bySlug = Object.fromEntries(items.map(e => [e.dataset.slug, e]));
 const live = () => items.filter(e => !e.classList.contains('out'));
+let layoutAspect = 0;   // the screen's shape the field was laid out for
 function columns() {
   const v = live(), n = v.length;
-  const target = Math.sqrt(n * (phone() ? .7 : 1.6)), max = phone() ? 8 : 12;   // a full rectangle: every column the same length
+  // the field takes the screen's shape: as many screens across as down (a row and a column step by the same cell + gap), so
+  // a drag goes as far sideways as up and down, and the zoomed-out field fills the screen instead of a strip in the middle.
+  // (A cap of 12 columns made 380 pieces ~2 screens wide and ~10 tall.) A full rectangle: every column the same length
+  layoutAspect = innerWidth / Math.max(1, innerHeight);
+  const target = Math.sqrt(n * layoutAspect), max = phone() ? 16 : 40;
   let nc = clamp(Math.round(target), 1, max), best = Infinity;
   // an exact divisor only when it is near the target: 106 pieces = 2 × 53 would otherwise put the whole field in 2 columns
   for (let c = Math.max(2, nc - 3); c <= Math.min(max, nc + 3); c++) if (n % c === 0 && Math.abs(c - target) < best) { best = Math.abs(c - target); nc = c; }
@@ -1090,7 +1095,7 @@ renderCart();
 /* ───────── resize ───────── */
 let rT, lastPhone = phone();
 addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => {
-  if (phone() !== lastPhone) { lastPhone = phone(); columns(); }
+  if (phone() !== lastPhone || Math.abs(Math.log(innerWidth / Math.max(1, innerHeight) / layoutAspect)) > .25) { lastPhone = phone(); columns(); }   // a new shape of screen, not a phone's address bar
   setBounds(); moveTo(drag.x, drag.y); cards.forEach(c => c.fit());
   if (open && !open.maison) { makeCarDrag(); goSlide(carIdx, { anim: false }); }
   if (open) { if (open.fromCol) gsap.set(gridPage, phone() ? { xPercent: 0, autoAlpha: 0 } : { xPercent: 60, autoAlpha: 1 }); else gsap.set(shift, { xPercent: phone() ? 100 : 60 }); gsap.set(brandEl, { ...brandAway(open.fromCol), duration: 0 }); fitTitle(); }
