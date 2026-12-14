@@ -166,7 +166,7 @@ body.focus #focus{pointer-events:auto;visibility:visible}
 #marq button{flex:none;width:84px;height:84px;border-radius:4px;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;transition:border-color .3s}
 #marq button:hover{border-color:var(--muted)}
 #marq button[aria-current="true"]{border-color:var(--ink)}
-#marq img{max-width:70%;max-height:70%}
+#marq button{position:relative}#marq img{position:absolute;left:15%;top:15%;width:70%;height:70%;object-fit:contain}   /* a fixed box: a tall piece (a capsule tower) stays inside its square instead of hanging out of it */
 /* the band: the price and one quiet line at the left, the two buttons at the right; it stays while the page scrolls */
 #fBand{position:absolute;left:0;right:0;bottom:0;height:90px;display:flex;align-items:center;justify-content:space-between;padding:0 15px 0 125px;pointer-events:none}
 #fBand>*{pointer-events:auto}
@@ -264,20 +264,24 @@ body.focus #focus{pointer-events:auto;visibility:visible}
 #fClose{position:fixed;top:calc(50% - 24px);left:calc(60vw - 24px);z-index:40;width:48px;height:48px;border-radius:50%;border:0;box-shadow:inset 0 0 0 1px var(--hair-2),var(--lift);background:var(--paper);color:var(--green);display:grid;place-items:center;opacity:0;transform:scale(0);pointer-events:none}
 #fClose svg{width:22px;height:22px}
 body.focus #fClose{pointer-events:auto}
-#maison{position:absolute;left:8px;right:40px;top:250px;bottom:100px;overflow:auto;padding:46px 0 30px 8px;scrollbar-width:none;container-type:inline-size}   /* top: the title's baseline, set by maisonFit() */
+#maison{position:absolute;left:8px;right:40px;top:250px;bottom:100px;overflow:auto;padding:58px 24px 56px;scrollbar-width:none}   /* top: the title's baseline, set by maisonFit() */
 #maison::-webkit-scrollbar{display:none}
-#maison .lede{max-width:720px}
-#maison .m-cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:start}
-#maison .m-info>h4:first-child{margin-top:4px}
-@container (max-width:640px){#maison .m-cols{grid-template-columns:1fr;gap:0}#maison .m-info>h4:first-child{margin-top:30px}}
-#maison .lede{font:500 24px/1.3 var(--serif);letter-spacing:-.03em;color:var(--green);margin-bottom:22px}
-#maison p{font-size:13.5px;line-height:1.7;font-weight:400;color:#4a443a;margin-bottom:14px;max-width:520px}
-#maison h4{font:500 11px var(--sans);letter-spacing:.2em;text-transform:uppercase;margin:30px 0 10px}
-#maison address{font-style:normal;font-size:13.5px;line-height:1.7;font-weight:400}
-#maison ul{list-style:none;margin-top:14px;max-width:420px}
-#maison li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--hair);font-size:13px;font-weight:400}
+#maison .m-in{max-width:500px;margin:0 auto;text-align:center}
+#maison .lede{font:500 27px/1.32 var(--serif);letter-spacing:-.03em;color:var(--green);margin-bottom:38px;text-wrap:balance}
+#maison p{font-size:14.5px;line-height:1.85;font-weight:400;color:#4a443a;margin-bottom:16px;text-wrap:pretty}
+#maison .m-info p{max-width:400px;margin-inline:auto;text-wrap:balance}
+#maison .m-info{margin-top:96px}
+#maison h4{font:500 11px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--ink);margin:64px 0 16px}
+#maison .m-info>h4:first-child{margin-top:0}
+#maison address{font-style:normal;font-size:14.5px;line-height:1.85;font-weight:400;color:#4a443a}
+#maison ul{list-style:none;max-width:360px;margin:30px auto 0;text-align:left}
+#maison li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--hair);font-size:14px;font-weight:400;color:#4a443a}
 #maison li.today{color:var(--green);font-weight:500}
-#maison .credit{margin-top:30px}#maison .credit a{display:inline-flex;align-items:center;min-height:44px;font-size:12px;color:#665f53;text-decoration:underline;text-underline-offset:3px}
+/* the site's credit, last: « Propulsé par » and the Kiwi Commerce logo in the text's own colour (img/kiwi-commerce.svg, used as a mask) */
+#maison .kc-by{display:inline-flex;flex-direction:column;align-items:center;gap:10px;margin-top:104px;padding:8px 12px;color:#4a443a;text-decoration:none;opacity:.85;transition:opacity .3s}
+#maison .kc-by:hover,#maison .kc-by:focus-visible{opacity:1}
+.kc-by span{font:500 10px var(--sans);letter-spacing:.22em;text-transform:uppercase}
+.kc{display:block;width:150px;aspect-ratio:1846.5/466.1;background:currentColor;-webkit-mask:url(img/kiwi-commerce.svg) center/contain no-repeat;mask:url(img/kiwi-commerce.svg) center/contain no-repeat}
 
 /* ───────── grid page ───────── */
 #gridPage{position:relative;z-index:2;padding:162px 15px 140px;display:none}
@@ -550,13 +554,13 @@ img.miss{visibility:hidden}
 #stage{z-index:4}
 #fBand.prod{z-index:5}   /* a set's other pieces scroll up from under the band, never over it */
 #fBand.prod::before{display:none}
-/* at rest the piece stands just below the name (--bt = the head: top padding + one line of the name + its foot + a breath);
+/* at rest the piece stands below the name (--bt = the head: top padding + one line of the name + its foot + a breath wide enough for its descenders);
    scrolling, the stage (z 4) rides up over the pinned head (z 3), so the piece crosses the name only once the page moves */
 #fHead{--pt0:64px}
-#focus{--bt:calc(64px + 100px + 18px + 14px);--slide:min(42vw,calc(100vh - var(--bt) - 96px))}
+#focus{--bt:calc(64px + 100px + 18px + 46px);--slide:min(42vw,calc(100vh - var(--bt) - 96px))}
 @media (min-width:761px) and (max-width:1300px){
   #fHead{--pt0:72px;--kg:24px}
-  #focus{--bt:calc(72px + 56px + 18px + 14px);--slide:min(40vw,calc(100vh - var(--bt) - 110px))}
+  #focus{--bt:calc(72px + 56px + 18px + 30px);--slide:min(40vw,calc(100vh - var(--bt) - 110px))}
 }
 @media (max-width:760px){
   #fHead{--pt0:88px;--pt1:88px}

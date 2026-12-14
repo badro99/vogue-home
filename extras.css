@@ -267,5 +267,5 @@ body.ov-open #bar,body.ov-open .viewBtn{visibility:hidden}
 /* the site's credit, at the very end of the collections page */
 .g-kiwi{margin:64px 0 0;text-align:center;font-size:11px;letter-spacing:.02em;color:#665f53}
 .g-kiwi a{display:inline-flex;align-items:center;gap:.3em;min-height:44px;padding:0 6px;color:inherit;text-decoration:none}
-.g-kiwi b{font-weight:500}
-.g-kiwi a:hover b,.g-kiwi a:focus-visible b{text-decoration:underline;text-underline-offset:3px}
+.g-kiwi a{gap:10px;opacity:.85;transition:opacity .3s}.g-kiwi a:hover,.g-kiwi a:focus-visible{opacity:1}
+.g-kiwi .kc{width:120px}

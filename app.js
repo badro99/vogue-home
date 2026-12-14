@@ -748,13 +748,15 @@ focusEl.inert = true; fClose.inert = true;
 function renderMaison() {
   const H = { 1: '10h30 – 20h30', 2: '10h30 – 20h30', 3: '10h30 – 20h30', 4: '10h30 – 20h30', 5: '10h30 – 12h30 · 13h30 – 20h30', 6: '10h30 – 20h30', 0: 'Fermé' };
   const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], today = new Date().getDay();
-  $('#maison').innerHTML = `<p class="lede">Une adresse pour celles et ceux qui reçoivent. Porcelaine, cristal, linge brodé, bougies et objets de caractère, choisis un par un.</p>
-    <div class="m-cols"><div class="m-story"><p>Au showroom de l’avenue Youssef Ibn Tachfine, plus de trois mille pièces attendent d’être touchées, comparées, assemblées. L’équipe vous aide à composer un service, une table de fête ou un cadeau, et chaque pièce part emballée à la main.</p>
+  // one quiet column in the middle of the panel: the house first, then, further down, where and when, then who made the site
+  $('#maison').innerHTML = `<div class="m-in"><p class="lede">Une adresse pour celles et ceux qui reçoivent. Porcelaine, cristal, linge brodé, bougies et objets de caractère, choisis un par un.</p>
+    <div class="m-story"><p>Au showroom de l’avenue Youssef Ibn Tachfine, plus de trois mille pièces attendent d’être touchées, comparées, assemblées. L’équipe vous aide à composer un service, une table de fête ou un cadeau, et chaque pièce part emballée à la main.</p>
     <p>Les grandes maisons européennes y côtoient l’artisanat marocain, le zellige, la chebka, le laiton ciselé, pour une table à la fois d’ici et d’ailleurs.</p></div>
     <div class="m-info"><h4>Le showroom</h4><address>Avenue Youssef Ibn Tachfine<br>Résidence Chahbae C · Tanger<br><a href="tel:+212661507462">06 61 50 74 62</a></address>
     <ul>${[1, 2, 3, 4, 5, 6, 0].map(d => `<li class="${d === today ? 'today' : ''}"><span>${days[d]}</span><span>${H[d]}</span></li>`).join('')}</ul>
-    <h4>Service</h4><p>Livraison à Tanger 20 MAD, partout au Maroc 35 MAD. Paiement à la livraison. Emballage cadeau offert, carte écrite à la main.</p>
-    <p class="credit"><a href="https://kiwi-os.com/fr/boutique-en-ligne/" target="_blank" rel="noopener">Propulsé par Kiwi Commerce</a></p></div></div>`;
+    <h4>Service</h4><p>Livraison à Tanger 20&nbsp;MAD, partout au Maroc 35&nbsp;MAD. Paiement à la livraison. Emballage cadeau offert, carte écrite à la main.</p></div>
+    <a class="kc-by" href="https://kiwi-os.com/fr/boutique-en-ligne/" target="_blank" rel="noopener" aria-label="Propulsé par Kiwi Commerce"><span>Propulsé par</span><i class="kc" aria-hidden="true"></i></a></div>`;
+
 }
 
 /* ───────── grid view: a page of collection cards, each a row of its pieces ───────── */
