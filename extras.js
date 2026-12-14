@@ -498,7 +498,7 @@ function buildGift() {
       <div class="gf-cards">${ids.map(({ p, q, total }) => `<article class="gf-card"><button type="button" class="sq" data-s="${p.slug}" aria-label="Voir ${p.name}"><img alt="" src="${A.F[p.slug].src}"></button>
         <div class="in"><p class="su">${p.sub}</p><h3>${q > 1 ? `<span class="qx">${q}\u00a0×</span> ` : ''}${p.name}</h3><p class="pr">${A.money(total)}${q > 1 ? `<span class="pu">${A.money(p.price)} ${p.col === 'couverts' ? 'le couvert' : 'la pièce'}</span>` : ''}</p>
         <button type="button" class="sb dark r add" data-s="${p.slug}" data-q="${q}"><span class="t" data-label="${q > 1 ? `ajouter les ${q}` : 'ajouter'}"></span><span class="ic" aria-hidden="true">+</span></button></div></article>`).join('')}</div>
-      <p class="note">Emballage cadeau offert, carte écrite à la main. Livraison à Tanger 20 MAD, partout au Maroc 35 MAD.</p>
+      <p class="note">Emballage cadeau offert, carte écrite à la main. Livraison partout au Maroc.</p>
       <div class="gf-end"><a class="sb light r" target="_blank" rel="noopener" href="${WA + encodeURIComponent(msg)}"><span class="t" data-label="demander conseil sur WhatsApp"></span><span class="ic" aria-hidden="true">→</span></a>
         <button type="button" class="again">trois autres idées</button><button type="button" class="restart">recommencer</button></div>`;
     A.rollAll(body);

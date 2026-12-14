@@ -521,7 +521,7 @@ function switchVar(s) {   // another piece of the family: back to the top, the p
   (function wait() { if (fIn.scrollTop < 2 || performance.now() - t0 > 900) swap(); else requestAnimationFrame(wait); })();
 }
 /* the same four promises on every piece: what it costs to bring it home, how it is paid, how it leaves the shop, where to see it */
-const SVC = [['Livraison', 'Tanger 20 MAD', 'partout au Maroc 35 MAD'], ['Paiement', 'À la livraison', 'rien à régler en ligne'],
+const SVC = [['Livraison', 'Partout au Maroc', 'à votre porte'], ['Paiement', 'À la livraison', 'rien à régler en ligne'],
   ['Emballage', 'Cadeau, offert', 'avec une carte écrite à la main'], ['Showroom', 'À Tanger', 'avenue Youssef Ibn Tachfine']];
 function renderInfo(p) {   // the band: the price and two ways to buy. Under the piece: the service, the story, the set, the details, the family, the table
   setCtx(p);
@@ -755,7 +755,7 @@ function renderMaison() {
     <p>Les grandes maisons européennes y côtoient l’artisanat marocain, le zellige, la chebka, le laiton ciselé, pour une table à la fois d’ici et d’ailleurs.</p></div>
     <div class="m-info"><h4>Le showroom</h4><address>Avenue Youssef Ibn Tachfine<br>Résidence Chahbae C · Tanger<br><a href="tel:+212661507462">06 61 50 74 62</a></address>
     <ul>${[1, 2, 3, 4, 5, 6, 0].map(d => `<li class="${d === today ? 'today' : ''}"><span>${days[d]}</span><span>${H[d]}</span></li>`).join('')}</ul>
-    <h4>Service</h4><p>Livraison à Tanger 20&nbsp;MAD, partout au Maroc 35&nbsp;MAD. Paiement à la livraison. Emballage cadeau offert, carte écrite à la main.</p></div>
+    <h4>Service</h4><p>Livraison partout au Maroc, paiement à la livraison. Emballage cadeau offert, carte écrite à la main.</p></div>
     <a class="kc-by" href="https://kiwi-os.com/fr/boutique-en-ligne/" target="_blank" rel="noopener" aria-label="Propulsé par Kiwi Commerce"><span>Propulsé par</span><i class="kc" aria-hidden="true"></i></a></div>`;
 
 }
@@ -978,8 +978,7 @@ function renderCart() {   // two steps in one drawer: the pieces, then where to 
     $$('[data-to]', cb).forEach(b => b.onclick = () => { toggleCart(false); if (open) closeFocus(); setTimeout(() => window.VHopen?.(b.dataset.to), 320); });
     return; }
   const sub = cart.reduce((a, l) => a + (P[l.slug].price || 0) * l.q, 0), ask = cart.some(l => P[l.slug].price == null), ship = shipOf(), n = cart.reduce((a, l) => a + l.q, 0);
-  const totals = `<div class="tot"><span>Sous-total · ${n} pièce${n > 1 ? 's' : ''}</span><span>${money(sub)}${ask ? ' + sur demande' : ''}</span></div><div class="tot"><span>Livraison${step === 'form' ? ' · ' + (zoneOf() === 'tanger' ? 'Tanger' : 'Maroc') : ''}</span><span>${money(ship)}</span></div>
-    <div class="tot big"><span>Total</span><span>${ask ? (sub ? money(sub + ship) + ' + sur demande' : 'Confirmé par téléphone') : money(sub + ship)}</span></div>`;
+  const totals = totalsOnly(step === 'form');
   if (step === 'form') {
     const d = details;
     cb.innerHTML = `<form class="cod" id="codForm" novalidate>
@@ -996,8 +995,8 @@ function renderCart() {   // two steps in one drawer: the pieces, then where to 
       <button class="cod-back" id="codBack" type="button">← revenir à la sélection</button>`;
     rollAll(foot);
     const f = $('#codForm');
-    f.oninput = () => { const fd = new FormData(f); for (const k of FIELDS) details[k] = String(fd.get(k) || ''); saveDetails(); f.querySelectorAll('.bad').forEach(x => { if (valid(x.querySelector('input,textarea'))) x.classList.remove('bad'); }); const z = zoneOf(); if (z !== f._z) { f._z = z; $$('.tot', foot).forEach(x => x.remove()); foot.insertAdjacentHTML('afterbegin', totalsOnly()); } };
-    f._z = zoneOf();
+    f.oninput = () => { const fd = new FormData(f); for (const k of FIELDS) details[k] = String(fd.get(k) || ''); saveDetails(); f.querySelectorAll('.bad').forEach(x => { if (valid(x.querySelector('input,textarea'))) x.classList.remove('bad'); }); const z = shipKey(); if (z !== f._z) { f._z = z; $$('.tot', foot).forEach(x => x.remove()); foot.insertAdjacentHTML('afterbegin', totalsOnly(true)); } };
+    f._z = shipKey();
     f.onsubmit = e => { e.preventDefault(); submitOrder(f); };
     $('#codBack').onclick = () => { step = 'list'; renderCart(); };
     return;
@@ -1010,10 +1009,9 @@ function renderCart() {   // two steps in one drawer: the pieces, then where to 
           <button type="button" class="ln-rm" data-rm="${l.slug}">Retirer</button></div></div>
         <div class="ln-pr"><span>${money(one == null ? null : one * l.q)}</span>${l.q > 1 && one != null ? `<small>${money(one)} l’unité</small>` : ''}</div></div>`; }).join('')
     + (al.length ? `<div class="also"><p class="k">Pour l’accompagner</p><div class="also-l">${al.map(s => `<button type="button" class="al" data-s="${s}" aria-label="Ajouter ${P[s].name}"><span class="th"><img alt="" src="${F[s].src}"></span><span class="nm">${P[s].name}</span><span class="pr">${money(P[s].price)}</span><span class="pl" aria-hidden="true">+</span></button>`).join('')}</div></div>` : '');
-  $$('.also .th img', cb).forEach(im => place(im, im.closest('.al').dataset.s, .78));
   $$('.also .al', cb).forEach(b => b.onclick = () => addToCart(b.dataset.s, 1));
   foot.innerHTML = `${totals}<button class="sb dark" id="orderBtn"><span class="t" data-label="commander · paiement à la livraison"></span><span class="ic" aria-hidden="true">→</span></button>
-    <p class="cod-note">Livraison à Tanger 20 MAD, partout au Maroc 35 MAD · emballage cadeau offert</p>
+    <p class="cod-note">Emballage cadeau offert · carte écrite à la main</p>
     <button class="cod-back" id="cartGo" type="button">continuer la visite</button>`;
   rollAll(foot);
   $('#cartGo').onclick = () => toggleCart(false);
@@ -1057,9 +1055,14 @@ const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
 const zoneOf = () => { const c = fold(details.city); return !c || c === 'tanger' || c === 'tangier' || c === 'tanja' ? 'tanger' : 'maroc'; };
 const shipOf = () => zoneOf() === 'tanger' ? 20 : 35;
-function totalsOnly() { const sub = cart.reduce((a, l) => a + (P[l.slug].price || 0) * l.q, 0), ask = cart.some(l => P[l.slug].price == null), ship = shipOf(), n = cart.reduce((a, l) => a + l.q, 0);
-  return `<div class="tot"><span>Sous-total · ${n} pièce${n > 1 ? 's' : ''}</span><span>${money(sub)}${ask ? ' + sur demande' : ''}</span></div><div class="tot"><span>Livraison · ${zoneOf() === 'tanger' ? 'Tanger' : 'Maroc'}</span><span>${money(ship)}</span></div>
-    <div class="tot big"><span>Total</span><span>${ask ? (sub ? money(sub + ship) + ' + sur demande' : 'Confirmé par téléphone') : money(sub + ship)}</span></div>`; }
+// the delivery fee is never spelled out: the selection shows the pieces' total; on the form the fee joins the total for the city typed
+const cityKnown = () => fold(details.city).length >= 3;
+const shipKey = () => cityKnown() ? zoneOf() : '';
+function totalsOnly(form) { const sub = cart.reduce((a, l) => a + (P[l.slug].price || 0) * l.q, 0), ask = cart.some(l => P[l.slug].price == null), n = cart.reduce((a, l) => a + l.q, 0), ship = form && cityKnown() ? shipOf() : 0;
+  const sum = v => ask ? (v ? money(v) + ' + sur demande' : 'Confirmé par téléphone') : money(v);
+  if (!form) return `<div class="tot big"><span>Sous-total <small>${n} pièce${n > 1 ? 's' : ''}</small></span><span>${sum(sub)}</span></div>`;
+  return `<div class="tot"><span>Sous-total · ${n} pièce${n > 1 ? 's' : ''}</span><span>${money(sub)}${ask ? ' + sur demande' : ''}</span></div>${ship ? `<div class="tot"><span>Livraison · ${esc(details.city.trim())}</span><span>${money(ship)}</span></div>` : ''}
+    <div class="tot big"><span>Total</span><span>${sum(sub + ship)}</span></div>`; }
 const phoneOk = v => { const d = String(v).replace(/[^\d+]/g, '').replace(/^\+?212/, '0').replace(/^00212/, '0'); return /^0[5-7]\d{8}$/.test(d); };
 function valid(el) { const v = el.value.trim(); if (el.name === 'note') return true; if (el.name === 'phone') return phoneOk(v); return v.length >= (el.name === 'address' ? 6 : 2); }
 function submitOrder(f) {

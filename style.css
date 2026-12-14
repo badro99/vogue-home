@@ -397,7 +397,7 @@ body.cart-open #cart{transform:none}
 .also-l{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .al{position:relative;display:flex;flex-direction:column;gap:2px;text-align:left}
 .al .th{position:relative;display:block;aspect-ratio:1;margin-bottom:6px;border-radius:12px;background:var(--paper);overflow:hidden}
-.al .th img{position:absolute;pointer-events:none;transition:transform .6s var(--ease)}
+.al .th img{position:absolute;left:15%;top:15%;width:70%;height:70%;object-fit:contain;pointer-events:none;transition:transform .6s var(--ease)}   /* the photo sits inside its square whatever margin it carries: never cut by the corners, never under the + */
 .al:hover .th img{transform:translateY(-3%) scale(1.05)}
 .al .nm{font-size:12px;line-height:1.25;font-weight:500;letter-spacing:-.01em;color:var(--ink)}
 .al .pr{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -427,6 +427,7 @@ body.cart-open #cart{transform:none}
 .seg button.on{background:var(--green);color:var(--paper);box-shadow:none}
 .tot{display:flex;justify-content:space-between;font-size:13.5px;font-weight:400;padding:4px 0;color:var(--muted)}
 .tot.big{font-family:var(--serif);font-weight:500;font-size:22px;letter-spacing:-.03em;color:var(--ink);padding:10px 0 16px}
+.tot.big small{margin-left:8px;font:400 12px var(--sans);letter-spacing:0;color:var(--muted)}
 .cart-foot .sb{width:100%}.cart-foot .sb .t{flex:1;justify-content:center}
 .cart-foot .sb + .sb{margin-top:10px}
 #toast{position:fixed;left:50%;bottom:76px;transform:translate(-50%,20px);background:var(--green);color:var(--paper);padding:11px 18px;font-size:12.5px;font-weight:400;border-radius:3px;z-index:99;opacity:0;pointer-events:none;transition:opacity .4s,transform .5s var(--ease);max-width:calc(100vw - 32px);text-align:center}
