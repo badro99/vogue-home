@@ -624,6 +624,9 @@ function openPanel({ title, slug = null, maison = false, push = true, col = null
   gsap.set(fIn, { clearProps: 'transform' }); gsap.set(car, { y: 0 }); carIdx = 0;
   if (!maison) goSlide(Math.max(0, open.mates.indexOf(slug)), { anim: false });
   gsap.set([marq, ctx], { opacity: 0 }); gsap.set(fClose, { scale: 0, opacity: 0 }); fIn.scrollTop = 0; headSync();
+  // a piece is open: the menu, the filter and the zoom stay away until it closes. A fade-in still on its way (the opening of the site,
+  // the close of the piece before) is cancelled, and the class keeps them hidden and out of the buttons' way whatever else plays
+  gsap.killTweensOf(UI); body.classList.add('ui-off');
   const tl = focusTl = gsap.timeline();
   tl.to(UI, { y: 50, opacity: 0, duration: .5 * D, ease: 'cubic.in', pointerEvents: 'none' }, .1 * D);
   // nothing hard-edged crosses the pieces while they slide: the divider and the price band's paper arrive once the field has landed
@@ -678,6 +681,7 @@ function makeCarDrag() {
 function closeFocus(mode) {   // mode: undefined (visitor), 'history' (Back did it), 'swap' (another panel replaces it)
   if (!open) return;
   const o = open; open = null; focusTl?.kill(); carDrag?.kill(); carDrag = null;
+  if (mode !== 'swap') body.classList.remove('ui-off');   // they may come back now: the close fades them in
   focusEl.inert = true; fClose.inert = true; focusEl.setAttribute('aria-hidden', 'true');
   if (!mode) { if (o.pushed) { ignorePop = true; history.back(); } else history.replaceState(null, '', baseHash()); }
   const src = o.src;

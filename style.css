@@ -558,3 +558,6 @@ img.miss{visibility:hidden}
   #stage{position:relative;z-index:4}
   #car{margin-top:8px}
 }
+
+/* a piece is open: the menu, the filter, the zoom and the view switch are gone (they fade out first) and never catch a click meant for the piece's buttons */
+body.ui-off #bar,body.ui-off #zoom,body.ui-off #viewBtn{visibility:hidden;pointer-events:none!important;transition:visibility 0s .7s}
