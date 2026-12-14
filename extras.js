@@ -398,38 +398,83 @@ function buildTable() {
 
 /* ───────── 3 · « Idées cadeaux » ───────── */
 const QS = [
-  { q: 'Pour quelle occasion\u00a0?', k: 'when', o: [['mariage', 'Un mariage'], ['omra', 'Un retour de la Omra'], ['anniv', 'Un anniversaire'], ['maison', 'Une crémaillère']] },
-  { q: 'Quel budget\u00a0?', k: 'budget', o: [['500', 'Moins de 500 MAD'], ['1000', '500 à 1 000 MAD'], ['2500', '1 000 à 2 500 MAD'], ['bon', 'Un bon d’achat']] },
+  { q: 'Pour quelle occasion ?', k: 'when', o: [['mariage', 'Un mariage'], ['omra', 'Un retour de la Omra'], ['anniv', 'Un anniversaire'], ['maison', 'Une crémaillère']] },
+  { q: 'Pour qui ?', k: 'who', o: [['elle', 'Pour elle'], ['lui', 'Pour lui'], ['deux', 'Pour un couple'], ['famille', 'Pour toute la famille']] },
+  { q: 'Quel budget ?', k: 'budget', o: [['500', 'Moins de 500 MAD'], ['1000', '500 à 1 000 MAD'], ['plus', 'Plus de 1 000 MAD'], ['bon', 'Un bon d’achat']] },
 ];
-const W8 = {   // which collections suit each occasion; a little chance on top so two visits don't give the same three
-  mariage: { service: 3, plateaux: 3, coupes: 3, assiettes: 3, couverts: 2, verrerie: 2, linge: 2, tasses: 1, theieres: 1 },
-  omra: { tasses: 3, theieres: 3, plateaux: 2, deco: 2, parfums: 2, service: 1 },
-  anniv: { deco: 3, vases: 3, lumiere: 2, verrerie: 2, tasses: 2, parfums: 2, boites: 1 },
-  maison: { vases: 3, deco: 3, lumiere: 2, boites: 2, plateaux: 2, service: 2, verrerie: 2, assiettes: 1 },
+/* what fits: each answer weighs the shop's own tags (tags.js, chosen by hand: mariage, omra, crémaillère, cadeau femme…)
+   and the collections; the occasion's own tag weighs most. A ~tag (a lighter one) counts half */
+const OCC = {
+  mariage: { tag: 'mariage', t: { coffret: 1.5, cristal: 1, 'art de la table': .5, 'doré': .5, 'argenté': .5, 'verre à pied': .5 },
+    c: { service: 2, plateaux: 2, coupes: 2, assiettes: 2, couverts: 1.5, verrerie: 1.5, carafes: 1, linge: 1, tasses: .5, theieres: .5 } },
+  omra: { tag: 'omra', t: { 'thé': 2, 'théière': 2, 'verre à thé': 2, 'café': 1, encens: 1.5, marocain: 1, ramadan: 1, 'aïd': .5, plateau: 1, tasse: .5 },
+    c: { theieres: 2.5, tasses: 2, plateaux: 1.5, parfums: 1, deco: .5, service: .5, verrerie: .5 } },
+  anniv: { tag: 'anniversaire', t: { 'bougie parfumée': 1.5, cadeau: 1, diffuseur: 1, vase: .5, 'fête des mères': .5 },
+    c: { parfums: 2, vases: 2, deco: 2, lumiere: 1.5, boites: 1, fleurs: 1, tasses: .5, bar: .5 } },
+  maison: { tag: 'crémaillère', t: { vase: 1, plateau: 1, 'vide-poche': 1, 'décoration': .5, "parfum d'intérieur": .5, photophore: .5 },
+    c: { vases: 2, deco: 2, plateaux: 1.5, lumiere: 1.5, boites: 1, carafes: 1, service: 1, parfums: 1, linge: .5 } },
 };
-const RANGE = { 500: [0, 500], 1000: [500, 1000], 2500: [1000, 2500] };
+const WHO = {
+  elle: { t: { 'cadeau femme': 3, floral: .5 }, c: { parfums: 1, vases: 1, fleurs: 1, tasses: .5, boites: .5, bain: .5 } },
+  lui: { t: { 'cadeau homme': 3, cuir: 1, bar: 1, jeu: 1 }, c: { deco: 1, bar: 1.5, carafes: 1, boites: .5, theieres: .5 }, not: { fleurs: 3, bain: 2, linge: 1, floral: 2, rose: 1, papillons: 2, 'cadeau femme': 1.5 } },
+  deux: { t: { 'art de la table': .5 }, c: { service: 1, assiettes: 1, verrerie: 1, couverts: 1, coupes: 1, plateaux: .5, carafes: .5 }, six: 1.5 },
+  famille: { t: { 'art de la table': .5 }, c: { service: 1.5, theieres: 1, plateaux: 1, assiettes: 1, tasses: 1, linge: .5, couverts: .5 }, six: 1.5 },
+};
+const RANGE = { 500: [100, 500], 1000: [500, 1000], plus: [1000, 5000] };   // nothing under 100 MAD is offered as a gift
+// a glass, a cup, a plate or a place setting is given by six: the idea is then the six, priced together
+const SIX = /^(Verre|Flûte|Coupe|Gobelet|Tasse|Mug|Assiette|Petite assiette|Bol|Coupelle|Couverts)\b/;
+const isSix = p => ['verrerie', 'tasses', 'assiettes', 'couverts'].includes(p.col) && !p.pack && SIX.test(p.name) && !/Degrenne|Initiale/.test(p.name);
 const WHEN_TXT = { mariage: 'pour un mariage', omra: 'pour un retour de la Omra', anniv: 'pour un anniversaire', maison: 'pour une crémaillère' };
+const WHO_TXT = { elle: 'pour elle', lui: 'pour lui', deux: 'pour un couple', famille: 'pour toute la famille' };
 // the envelope photographs and where the body, mouth, flap and seal sit on them (fractions of the canvas; gen/envelope.py)
 const ENV = {"open": "img/bon/env-open.webp?v=1", "w": 1600, "h": 1181, "body": [0.0082, 0.3301, 0.9909, 0.9842], "mouth": 0.3593, "flap": 0.4307, "tip": 0.4307, "seal": [0.5005, 0.7608, 0.0731], "plain": "img/bon/env-plain.webp?v=1", "seal_img": "img/bon/env-seal.webp?v=1", "ribbon": "img/bon/env-ribbon.webp?v=1"};
 const BONS = [500, 1000, 1500];
-function suggest(ans, round = 0) {
-  const [lo, hi] = RANGE[ans.budget];
-  const inBudget = Object.values(A.P).filter(p => !p.hide && p.price != null && p.price >= lo && p.price <= hi);
-  // few pieces carry a price yet: the ones without one ("prix sur demande") fill in, after those known to fit the budget
-  const pool = inBudget.length >= 3 ? inBudget : inBudget.concat(Object.values(A.P).filter(p => !p.hide && p.price == null));
-  const seed = s => { let h = 2166136261 ^ round; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
-  const score = p => (W8[ans.when][p.col] || 0) + seed(p.slug) * 1.6 + (p.price != null ? 6 : 0);
-  const ranked = pool.map(p => [p, score(p)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-  const out = [], cols = new Set();
-  for (const p of ranked) { if (out.length === 3) break; if (!cols.has(p.col)) { out.push(p); cols.add(p.col); } }
-  for (const p of ranked) { if (out.length === 3) break; if (!out.includes(p)) out.push(p); }
+let tagsP = null;   // the shop's tags load with the gift finder (the same file and stamp as the search, so one download serves both)
+const loadTags = () => window.VH_TAGS ? Promise.resolve() : tagsP || (tagsP = new Promise(ok => {
+  const s = document.createElement('script'); s.src = 'tags.js?v=1'; s.async = true; s.onload = s.onerror = ok; document.head.appendChild(s); }));
+function gifts(ans) {   // every idea inside the budget, with how well it fits the occasion and the person
+  const [lo, hi] = RANGE[ans.budget], T = window.VH_TAGS || {}, o = OCC[ans.when], w = WHO[ans.who] || {};
+  const out = [];
+  for (const p of Object.values(A.P)) {
+    if (p.hide || p.set || p.price == null || !A.F[p.slug]) continue;
+    const tags = new Map((T[p.slug] || []).map(t => t[0] === '~' ? [t.slice(1), .5] : [t, 1]));
+    const tw = m => Object.entries(m || {}).reduce((a, [t, v]) => a + (tags.get(t) || 0) * v, 0);
+    let s = (tags.get(o.tag) || 0) * 4 + tw(o.t) + (o.c[p.col] || 0) + tw(w.t) + ((w.c || {})[p.col] || 0)
+      - tw(w.not) - ((w.not || {})[p.col] || 0) + (tags.get('cadeau') || 0) * .5;
+    const six = isSix(p);
+    for (const q of six ? [1, 6] : [1]) {
+      const total = p.price * q;
+      if (total < lo || total > hi) continue;
+      // a single glass or plate is a small present; for a couple, a family or a wedding the six are the gift
+      const k = !six ? 0 : q === 6 ? (w.six || 0) + (ans.when === 'mariage' ? 1 : 0) : (w.six || ans.when === 'mariage' ? -2 : -.5);
+      out.push({ p, q, total, s: s + k });
+    }
+  }
+  return out.sort((a, b) => b.s - a.s);
+}
+function suggest(all, seen) {   // three ideas, each from its own collection, never one already shown in this round of ideas
+  if (!all.length) return [];
+  const best = all[0].s;
+  let pool = all.filter(i => i.s >= best - 3.5);   // the ones that really fit, or at least the 12 best when few do
+  if (pool.length < 12) pool = all.slice(0, 12);
+  let fresh = pool.filter(i => !seen.has(i.p.slug));
+  if (fresh.length < 3) { const last = [...seen].slice(-3); seen.clear(); last.forEach(x => seen.add(x)); fresh = pool.filter(i => !seen.has(i.p.slug)); if (fresh.length < 3) fresh = pool; }
+  // a weighted draw: the better a piece fits the more often it comes up, without the same three every time
+  const lo = Math.min(...fresh.map(i => i.s));
+  const drawn = fresh.map(i => [i, Math.pow(Math.random(), 1 / (i.s - lo + 1))]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const out = [], cols = new Set(), slugs = new Set();
+  for (const i of drawn) { if (out.length === 3) break; if (!cols.has(i.p.col) && !slugs.has(i.p.slug)) { out.push(i); cols.add(i.p.col); slugs.add(i.p.slug); } }
+  for (const i of drawn) { if (out.length === 3) break; if (!slugs.has(i.p.slug)) { out.push(i); slugs.add(i.p.slug); } }
+  out.forEach(i => seen.add(i.p.slug));
   return out;
 }
 function buildGift() {
   const el = frame('cadeau', 'Idées cadeaux');
   el.insertAdjacentHTML('beforeend', `<div class="gf"><header class="gf-h"><p class="k">Idées cadeaux</p><p class="st"></p></header><div class="gf-body"></div></div>`);
   const body = $('.gf-body', el), st = $('.st', el), ans = {};
-  let round = 0;
+  const seen = new Set();   // the pieces already shown since the answers were given
+  let all = null;
+  loadTags();
   function ask(i) {
     const Q = QS[i]; st.textContent = `${i + 1} / ${QS.length}`;
     body.innerHTML = `<h2 class="q">${Q.q}</h2><div class="opts">${Q.o.map(([v, t]) => `<button type="button" class="opt" data-v="${v}"><span class="n">${String(Q.o.findIndex(o => o[0] === v) + 1).padStart(2, '0')}</span><span class="t">${t}</span><span class="ar" aria-hidden="true">→</span></button>`).join('')}</div>
@@ -437,27 +482,30 @@ function buildGift() {
     const words = splitWords($('.q', body));
     if (!RM) { gsap.from(words, { yPercent: 110, duration: .8, ease: 'power4.out', stagger: .05, delay: i ? .05 : .5 });
       gsap.from($$('.opt', body), { y: 24, opacity: 0, duration: .6, ease: 'power3.out', stagger: .06, delay: i ? .2 : .65 }); }
-    $$('.opt', body).forEach(b => b.onclick = () => { ans[Q.k] = b.dataset.v; out(() => i + 1 < QS.length ? ask(i + 1) : ans.budget === 'bon' ? bon() : result()); });
+    $$('.opt', body).forEach(b => b.onclick = () => { ans[Q.k] = b.dataset.v; all = null; seen.clear(); out(() => i + 1 < QS.length ? ask(i + 1) : ans.budget === 'bon' ? bon() : result()); });
     $('.back', body)?.addEventListener('click', () => out(() => ask(i - 1)));
     if (i) { const q = $('.q', body); q.tabIndex = -1; q.focus({ preventScroll: true }); }   // keyboard users land on the new question, not on a lost button
   }
   function out(next) { if (RM) return next(); gsap.to(body.children, { y: -20, opacity: 0, duration: .3, ease: 'power2.in', stagger: .03, onComplete: next }); }
   function result() {
-    const ps = suggest(ans, round); st.textContent = 'Nos trois idées';
-    const msg = `Bonjour, je cherche un cadeau ${WHEN_TXT[ans.when]}, budget ${(l => l.charAt(0).toLowerCase() + l.slice(1))(QS[1].o.find(o => o[0] === ans.budget)[1])}.\nVotre site me propose :\n` + ps.map(p => `· ${p.name} (${A.money(p.price)})`).join('\n') + '\nQu’en pensez-vous ?';
-    body.innerHTML = `<h2 class="q r">${cap(WHEN_TXT[ans.when])}</h2>
-      <div class="gf-cards">${ps.map(p => `<article class="gf-card"><button type="button" class="sq" data-s="${p.slug}" aria-label="Voir ${p.name}"><img alt="" src="${A.F[p.slug].src}"></button>
-        <div class="in"><p class="su">${p.sub}</p><h3>${p.name}</h3><p class="pr">${A.money(p.price)}</p>
-        <button type="button" class="sb dark r add" data-s="${p.slug}"><span class="t" data-label="ajouter"></span><span class="ic" aria-hidden="true">+</span></button></div></article>`).join('')}</div>
+    if (!window.VH_TAGS && !result.waited) { result.waited = true; return loadTags().then(result); }   // the tags are small and usually here long before the last answer
+    all = all || gifts(ans);
+    const ids = suggest(all, seen); st.textContent = 'Nos trois idées';
+    const budget = QS.find(q => q.k === 'budget').o.find(o => o[0] === ans.budget)[1];
+    const msg = `Bonjour, je cherche un cadeau ${WHEN_TXT[ans.when]}, ${WHO_TXT[ans.who]}, budget ${budget.charAt(0).toLowerCase() + budget.slice(1)}.\nVotre site me propose :\n` + ids.map(i => `· ${i.q > 1 ? i.q + ' × ' : ''}${i.p.name} (${A.money(i.total)})`).join('\n') + '\nQu’en pensez-vous ?';
+    body.innerHTML = `<h2 class="q r">${cap(WHEN_TXT[ans.when])}, ${WHO_TXT[ans.who]}</h2>
+      <div class="gf-cards">${ids.map(({ p, q, total }) => `<article class="gf-card"><button type="button" class="sq" data-s="${p.slug}" aria-label="Voir ${p.name}"><img alt="" src="${A.F[p.slug].src}"></button>
+        <div class="in"><p class="su">${p.sub}</p><h3>${q > 1 ? `<span class="qx">${q}\u00a0×</span> ` : ''}${p.name}</h3><p class="pr">${A.money(total)}${q > 1 ? `<span class="pu">${A.money(p.price)} ${p.col === 'couverts' ? 'le couvert' : 'la pièce'}</span>` : ''}</p>
+        <button type="button" class="sb dark r add" data-s="${p.slug}" data-q="${q}"><span class="t" data-label="${q > 1 ? `ajouter les ${q}` : 'ajouter'}"></span><span class="ic" aria-hidden="true">+</span></button></div></article>`).join('')}</div>
       <p class="note">Emballage cadeau offert, carte écrite à la main. Livraison à Tanger 20 MAD, partout au Maroc 35 MAD.</p>
       <div class="gf-end"><a class="sb light r" target="_blank" rel="noopener" href="${WA + encodeURIComponent(msg)}"><span class="t" data-label="demander conseil sur WhatsApp"></span><span class="ic" aria-hidden="true">→</span></a>
         <button type="button" class="again">trois autres idées</button><button type="button" class="restart">recommencer</button></div>`;
     A.rollAll(body);
     $$('.gf-card .sq img', body).forEach(im => A.place(im, im.parentElement.dataset.s, .72));
     $$('.gf-card .sq', body).forEach(b => b.onclick = () => { const s = b.dataset.s; closeOverlay(); setTimeout(() => A.focusOn(s), RM ? 0 : 700); });
-    $$('.gf-card .add', body).forEach(b => b.onclick = () => A.addToCart(b.dataset.s, 1));
-    $('.again', body).onclick = () => { round++; out(result); };
-    $('.restart', body).onclick = () => { round = 0; out(() => ask(0)); };
+    $$('.gf-card .add', body).forEach(b => b.onclick = () => A.addToCart(b.dataset.s, +b.dataset.q || 1));
+    $('.again', body).onclick = () => out(result);
+    $('.restart', body).onclick = () => { seen.clear(); out(() => ask(0)); };
     if (!RM) { gsap.from(splitWords($('.q', body)), { yPercent: 110, duration: .8, ease: 'power4.out', stagger: .04 });
       gsap.from($$('.gf-card', body), { y: 40, opacity: 0, duration: .8, ease: 'power3.out', stagger: .1, delay: .15 });
       gsap.from($$('.gf-card .sq img', body), { scale: 0, duration: .7, ease: 'back.out(1.7)', stagger: .1, delay: .35, clearProps: 'transform' });
@@ -541,8 +589,8 @@ function buildGift() {
     $('.bk-wrap', body).onclick = () => setClosed(!closed);
     const turn = () => { if (closed) return; flipped = !flipped; gsap.to(flip, { rotateY: flipped ? 180 : 0, duration: RM ? 0 : .8, ease: 'power3.inOut' }); };
     $('.bk-turn', body).onclick = turn; card.onclick = turn;
-    $('.see', body).onclick = () => { ans.budget = '2500'; round = 0; out(result); };
-    $('.restart', body).onclick = () => { round = 0; out(() => ask(0)); };
+    $('.see', body).onclick = () => { ans.budget = 'plus'; all = null; seen.clear(); out(result); };
+    $('.restart', body).onclick = () => { seen.clear(); out(() => ask(0)); };
     showNum(); sync();
     if (!RM) { gsap.from(splitWords($('.q', body)), { yPercent: 110, duration: .8, ease: 'power4.out', stagger: .04 });
       gsap.from(stage, { y: 40, opacity: 0, duration: .9, ease: 'power3.out', delay: .1 });
